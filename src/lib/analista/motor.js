@@ -19,31 +19,13 @@
 
 import { grupoPublico } from '../poligrafo/catalogo.js';
 import { corteDelPeriodo, lindo, norm } from '../poligrafo/motor.js';
-import { DIMENSIONES, EQUIVALENCIAS, METRICAS, OTRAS_EMPRESAS, PRODUCTOS, TOPE_MAXIMO, UNIDADES } from './catalogo.js';
-import { MESES_SIN_PRECIO_DE_GASOIL, brechaDe, mesesConPrecio, motivoSinConversion, notaDelDato, notaDeMesesSinPrecio, notasDeConversion, notasDeDensidad, precioDe, serieAuxiliar, tableroDe, vienePorVolumen } from './productos.js';
+import { FAMILIAS_DE_BASES, etiquetaEstacion } from './bases.js';
+import { COMBUSTIBLES, DIMENSIONES, EQUIVALENCIAS, METRICAS, OTRAS_EMPRESAS, PRODUCTOS, TOPE_MAXIMO, UNIDADES } from './catalogo.js';
+import { Acumulador, MESES, PROVINCIA_TXT, mesTxt, mesesEntre, periodoTxt, sumarMes, tramosPorMes } from './medir.js';
+import { brechaDe, mesesConPrecio, motivoSinConversion, notaDelDato, notaDeMesesSinPrecio, notasDeConversion, notasDeDensidad, precioDe, serieAuxiliar, tableroDe, vienePorVolumen } from './productos.js';
 
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-export const mesTxt = (iso) => `${MESES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 /** Primera letra en minúscula, sin tocar el resto ("Precio ... a Rosario" no pierde la mayúscula de Rosario). */
 export const minuscula = (t) => t.charAt(0).toLowerCase() + t.slice(1);
-
-export function sumarMes(iso, n) {
-  const total = Number(iso.slice(0, 4)) * 12 + (Number(iso.slice(5, 7)) - 1) + n;
-  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
-}
-
-export function mesesEntre(desde, hasta) {
-  const out = [];
-  for (let m = desde; m <= hasta && out.length < 600; m = sumarMes(m, 1)) out.push(m);
-  return out;
-}
-
-/** "2025", "ene 2023 a dic 2024", "sep 2026". */
-export function periodoTxt(desde, hasta) {
-  if (desde === hasta) return mesTxt(desde);
-  if (desde.slice(0, 4) === hasta.slice(0, 4) && desde.endsWith('-01') && hasta.endsWith('-12')) return desde.slice(0, 4);
-  return `${mesTxt(desde)} a ${mesTxt(hasta)}`;
-}
 
 const CATEGORIA_TXT = { INTEGRADA: 'Integradas', 'NO INTEGRADA': 'No integradas', COMERCIALIZADORA: 'Comercializadoras' };
 const CAMPO = { empresa: 'nombre', grupo: 'grupo', categoria: 'categoria', provincia: 'provincia', localidad: 'localidad', camara: 'camara' };
@@ -57,6 +39,11 @@ export function etiquetaGrupo(dim, clave, ctx) {
   if (dim === 'sector') return clave === 'S/N' ? 'Sin sector informado' : clave;
   if (dim === 'vendedora') return clave === OTRAS_EMPRESAS ? 'Otras empresas' : clave;
   if (dim === 'canal') return clave === 'N/D' ? 'Sin canal informado' : clave;
+  if (dim === 'jurisdiccion') return clave === 'N/D' ? 'Sin provincia informada' : PROVINCIA_TXT[clave] ?? lindo(clave);
+  if (dim === 'negocio') return clave === 'N/D' ? 'Sin tipo informado' : clave;
+  if (dim === 'terminal') return clave === 'SIN TERMINAL' ? 'Sin terminal informada' : lindo(clave);
+  if (dim === 'poblacion') return /[a-z]/.test(clave) ? clave : lindo(clave);
+  if (dim === 'estacion') return etiquetaEstacion(clave, ctx);
   return clave;
 }
 
@@ -89,41 +76,6 @@ function armarTramos(q) {
   }));
 }
 
-/** mes -> índices de los tramos que lo contienen. */
-function tramosPorMes(tramos) {
-  const m = new Map();
-  tramos.forEach((t, i) => {
-    for (const mes of mesesEntre(t.desde, t.hasta)) {
-      if (!m.has(mes)) m.set(mes, []);
-      m.get(mes).push(i);
-    }
-  });
-  return m;
-}
-
-// ---------------------------------------------------------------- medir
-
-class Acumulador {
-  constructor(nTramos, claves) {
-    this.n = nTramos;
-    this.claves = claves;
-    this.grupos = new Map();
-    this.total = this.vacio();
-  }
-
-  vacio() {
-    return Array.from({ length: this.n }, () => Object.fromEntries(this.claves.map((k) => [k, 0])));
-  }
-
-  sumar(grupo, tramo, componentes) {
-    if (grupo !== null && grupo !== undefined) {
-      if (!this.grupos.has(grupo)) this.grupos.set(grupo, this.vacio());
-      for (const k of this.claves) this.grupos.get(grupo)[tramo][k] += componentes[k] || 0;
-    }
-    for (const k of this.claves) this.total[tramo][k] += componentes[k] || 0;
-  }
-}
-
 const NOTAS_DE_SERIE = {
   tipo_cambio: 'Tipo de cambio: pesos por dólar, promedio de cada mes. Es el que usa el sitio para pasar los precios de dólares a pesos.',
   retencion: 'Derecho de exportación (retención) vigente en cada mes, en porcentaje del valor exportado.',
@@ -131,14 +83,6 @@ const NOTAS_DE_SERIE = {
   margen_biodiesel_pct: 'Margen = precio oficial del biodiésel menos aceite de soja FAS teórico oficial, como porcentaje del precio del biodiésel. Es la misma cuenta de la página Márgenes.',
   crack_biodiesel: 'Crack spread 10:9:1 = 0,9 x biodiésel + 0,1 x glicerina - aceite de soja, en dólares por tonelada de aceite: diez de aceite dan nueve de biodiésel y una de glicerina. Es la misma cuenta de la página Márgenes.',
   crack_biodiesel_pct: 'Crack spread 10:9:1 = 0,9 x biodiésel + 0,1 x glicerina - aceite de soja, como porcentaje del precio del aceite. Es la misma cuenta de la página Márgenes.',
-};
-
-// el relevamiento por canal: [mes, canal dist, canal com, vol2, surt2, conimp2, sinimp2, vol3, surt3, conimp3, sinimp3]
-const COLUMNAS_DE_CANAL = {
-  precio_canal: { vol: 3, precio: 6 },
-  precio_canal_con_impuestos: { vol: 3, precio: 5 },
-  precio_canal_g3: { vol: 7, precio: 10 },
-  precio_canal_g3_con_impuestos: { vol: 7, precio: 9 },
 };
 
 const NOTA_CON_CUPO = 'Entran solo las petroleras con cupo de biodiésel asignado en el período: las revendedoras compran el gas oil ya cortado y no tienen obligación propia de mezcla.';
@@ -376,53 +320,6 @@ const FAMILIAS = {
     return { acc, valor: (c) => (c.b > 0 ? (c.a / c.b) * 100 : null), notas };
   },
 
-  // El precio del gas oil según a quién se le vende y por qué canal (relevamiento Res. 1104/2004, gasoil_precios.json).
-  canales(q, ctx, tramos) {
-    const rel = ctx.fuentesPrecio?.gasoilPrecios;
-    if (!rel?.canales?.length) return { error: 'El sitio no tiene cargado el relevamiento de precios por canal.' };
-    const col = COLUMNAS_DE_CANAL[q.metrica];
-    const deCanal = q.filtros?.canal ?? [];
-    const deDistribucion = q.filtros?.distribucion ?? [];
-    const porMes = tramosPorMes(tramos);
-    const anomalos = new Set(MESES_SIN_PRECIO_DE_GASOIL);
-    // el precio de cada mes, ponderado por volumen: de cada grupo y de todo lo que pasa los filtros
-    const delMes = new Map(); // mes -> Map(grupo o null -> { num, den })
-    for (const fila of rel.canales) {
-      const mes = rel.meses[fila[0]];
-      if (!porMes.has(mes) || anomalos.has(mes) || !fila[col.vol] || !fila[col.precio]) continue;
-      const distribucion = rel.canales_distribucion[fila[1]];
-      const canal = rel.canales_comercializacion[fila[2]];
-      if ((deDistribucion.length && !deDistribucion.includes(distribucion)) || (deCanal.length && !deCanal.includes(canal))) continue;
-      if (!delMes.has(mes)) delMes.set(mes, new Map());
-      const grupo = q.agrupar === 'canal' ? canal : q.agrupar === 'distribucion' ? distribucion : undefined;
-      for (const k of grupo === undefined ? [null] : [null, grupo]) {
-        const a = delMes.get(mes).get(k) ?? { num: 0, den: 0 };
-        a.num += fila[col.vol] * fila[col.precio];
-        a.den += fila[col.vol];
-        delMes.get(mes).set(k, a);
-      }
-    }
-    // en un tramo de varios meses, el promedio simple de los precios de cada mes (como los demás precios)
-    const acc = new Acumulador(tramos.length, ['suma', 'n']);
-    for (const [mes, grupos] of delMes) {
-      for (const [k, a] of grupos) {
-        const destino = k === null ? acc.total : acc.grupos.get(k) ?? acc.grupos.set(k, acc.vacio()).get(k);
-        for (const i of porMes.get(mes)) {
-          destino[i].suma += a.num / a.den;
-          destino[i].n += 1;
-        }
-      }
-    }
-    const promedio = (c) => (c.n > 0 ? c.suma / c.n : null);
-    const notas = ['Precio del relevamiento de la Secretaría de Energía (Res. 1104/2004), ponderado por el volumen que declaró cada boca. Canal de venta es a quién se le vende (al público, agro, transporte, reventa) y canal de distribución, si es mayorista o minorista.'];
-    if (tramos.some((t) => t.desde !== t.hasta)) notas.push('En un tramo de varios meses es el promedio simple de los precios de cada mes, en pesos corrientes.');
-    const sinPrecio = MESES_SIN_PRECIO_DE_GASOIL.filter((m) => porMes.has(m));
-    if (sinPrecio.length) notas.push(`Sin los precios de gas oil de ${sinPrecio.join(', ')}: en esos meses el relevamiento trae valores anómalos y el sitio no los usa.`);
-    const valores = [...acc.total, ...[...acc.grupos.values()].flat()].map(promedio).filter((v) => v);
-    const minimo = valores.length ? Math.min(...valores) : 1000;
-    return { acc, valor: promedio, notas, m: { decimales: minimo >= 1000 ? 0 : minimo >= 100 ? 1 : 2 } };
-  },
-
   precios(q, ctx, tramos) {
     if (!ctx.precios) return { error: 'El sitio no tiene cargados los precios.' };
     const acc = new Acumulador(tramos.length, ['suma', 'n']);
@@ -510,9 +407,15 @@ const FAMILIAS = {
     ];
     return { acc, valor: (c) => (c.n > 0 ? c.suma / c.n : null), notas, sinTotal: true };
   },
+
+  // las bases que la página baja aparte: importaciones, ventas de combustibles, relevamiento de precios, terminales y estaciones
+  ...FAMILIAS_DE_BASES,
 };
 
 // ---------------------------------------------------------------- presentar
+
+/** El nombre de la medida ya dice por qué se agrupa ("de las petroleras", "según el canal"): el título no lo repite. */
+const nombraElGrupo = (m, dim) => m.nombraGrupo === true || (Array.isArray(m.nombraGrupo) && m.nombraGrupo.includes(dim));
 
 const femenino = (s) => /^(nafta|glicerina)/.test(s);
 const articulo = (s) => (femenino(s) ? 'la' : 'el');
@@ -540,6 +443,7 @@ export function nombreDeLaMedida(q) {
     const b = PRODUCTOS[q.productoBase].etiqueta;
     return `Cuánto más ${femenino(a) ? 'cara' : 'caro'} es ${articulo(a)} ${a} que ${articulo(b)} ${b}${COMO[q.equivalencia] ?? ''}`;
   }
+  if (q.metrica === 'ventas_combustible') return `Ventas de ${COMBUSTIBLES[q.combustible]?.etiqueta ?? 'combustibles'}`;
   return m.nombre;
 }
 
@@ -560,6 +464,9 @@ export function seriesDe(q) {
           for (const equivalencia of q.equivalencias) series.push({ metrica, producto, productoBase, equivalencia });
         }
       }
+    } else if (metrica === 'ventas_combustible') {
+      // las ventas de combustibles: una medida por cada combustible tildado
+      for (const combustible of q.combustibles ?? []) series.push({ metrica, producto: null, productoBase: null, equivalencia: null, combustible });
     } else {
       series.push({ metrica, producto: null, productoBase: null, equivalencia: null });
     }
@@ -570,6 +477,7 @@ export function seriesDe(q) {
 /** El nombre de una medida en la columna y en la leyenda, cuando van varias juntas. */
 function nombreCorto(s) {
   if (s.metrica === 'precio') return mayuscula(PRODUCTOS[s.producto].etiqueta);
+  if (s.metrica === 'ventas_combustible') return mayuscula(COMBUSTIBLES[s.combustible]?.etiqueta ?? 'combustibles');
   if (METRICAS[s.metrica].corto) return METRICAS[s.metrica].corto;
   if (s.metrica === 'brecha_precio') return `${mayuscula(PRODUCTOS[s.producto].etiqueta)} contra ${PRODUCTOS[s.productoBase].etiqueta}${COMO[s.equivalencia] ?? ''}`;
   return nombreDeLaMedida(s);
@@ -585,6 +493,8 @@ function nombresJuntos(series) {
     const cortos = enumerar(series.map((s) => minuscula(METRICAS[s.metrica].corto)));
     return `${antes}${antes ? cortos : mayuscula(cortos)}${despues}`;
   }
+  // las ventas de varios combustibles: "Ventas de gas oil, naftas y fuel oil"
+  if (series.every((s) => s.metrica === 'ventas_combustible')) return `Ventas de ${enumerar(series.map((s) => COMBUSTIBLES[s.combustible].etiqueta))}`;
   const precios = series.filter((s) => s.metrica === 'precio');
   const brechas = series.filter((s) => s.metrica === 'brecha_precio');
   if (!precios.length && !brechas.length) return enumerar(series.map((s, i) => (i ? minuscula(nombreDeLaMedida(s)) : nombreDeLaMedida(s))));
@@ -615,6 +525,12 @@ export function filtrosTxt(q, ctx) {
   if (de('distribucion').length) partes.push(`canal ${varios(de('distribucion').map((x) => x.toLowerCase()))}`);
   if (de('canal').length) partes.push(`venta a: ${varios(de('canal').map((x) => etiquetaGrupo('canal', x, ctx).toLowerCase()))}`);
   if (de('sector').length) partes.push(`${de('sector').length > 1 ? 'sectores' : 'sector'} ${varios(de('sector').map((x) => etiquetaGrupo('sector', x, ctx).toLowerCase()))}`);
+  for (const f of ['jurisdiccion', 'poblacion', 'comercializadora', 'importador', 'despachante']) if (de(f).length) partes.push(varios(de(f).map((x) => etiquetaGrupo(f, x, ctx))));
+  if (de('bandera').length) partes.push(`${de('bandera').length > 1 ? 'banderas' : 'bandera'} ${varios(de('bandera'))}`);
+  if (de('negocio').length) partes.push(`tipo de negocio: ${varios(de('negocio').map((x) => etiquetaGrupo('negocio', x, ctx).toLowerCase()))}`);
+  if (de('origen').length) partes.push(`origen: ${varios(de('origen'))}`);
+  if (de('procedencia').length) partes.push(`procedencia: ${varios(de('procedencia'))}`);
+  if (de('terminal').length) partes.push(`${de('terminal').length > 1 ? 'terminales' : 'terminal'} ${varios(de('terminal').map((x) => etiquetaGrupo('terminal', x, ctx)))}`);
   return partes.join(' · ');
 }
 
@@ -687,7 +603,7 @@ function ejecutarSimple(q, ctx) {
   const tope = Math.min(Math.max(1, q.tope || 20), TOPE_MAXIMO);
   const base = {
     ok: true,
-    titulo: `${nombreDeLaMedida(q)}${dim && !m.agruparSiempre && !m.nombraGrupo ? ` ${DIMENSIONES[dim].por.split(' (')[0]}` : ''}`,
+    titulo: `${nombreDeLaMedida(q)}${dim && !m.agruparSiempre && !nombraElGrupo(m, dim) ? ` ${DIMENSIONES[dim].por.split(' (')[0]}` : ''}`,
     bajada: bajadaDe(q, tramos, m.sinTiempo, ctx),
     cifra: null,
     grafico: null,
@@ -825,6 +741,7 @@ function ejecutarSimple(q, ctx) {
 export const MAX_MEDIDAS = 8;
 const UNIDAD_TXT = {
   t: 'toneladas', '%': 'porcentaje', '$/l': 'pesos por litro', 'm³': 'metros cúbicos', 't/año': 'toneladas por año', '$/US$': 'pesos por dólar',
+  'US$': 'dólares', 'US$/bbl': 'dólares por barril', 'miles de m³': 'miles de metros cúbicos', despachos: 'cantidad de despachos',
   ...Object.fromEntries(Object.values(UNIDADES).map((u) => [u.simbolo, minuscula(u.etiqueta)])),
 };
 const conUnidad = (nombre, m) => (m.unidad === '%' || m.unidad === 'índice' ? nombre : `${nombre} (${m.unidad})`);
@@ -879,7 +796,7 @@ function presentarVarias(simples, ctx, notasPrevias = []) {
   const fuentes = medidas.map((x) => x.m.fuente).filter((f, i, todas) => todas.findIndex((g) => g.ruta === f.ruta) === i);
   const base = {
     ok: true,
-    titulo: `${nombresJuntos(medidas.map((x) => x.s))}${dim && !medidas.every((x) => x.m.nombraGrupo) ? ` ${DIMENSIONES[dim].por.split(' (')[0]}` : ''}`,
+    titulo: `${nombresJuntos(medidas.map((x) => x.s))}${dim && !medidas.every((x) => nombraElGrupo(x.m, dim)) ? ` ${DIMENSIONES[dim].por.split(' (')[0]}` : ''}`,
     bajada: bajadaDe(q, tramos, medidas.every((x) => x.m.sinTiempo), ctx),
     cifra: null,
     grafico: null,
@@ -1053,7 +970,7 @@ export function describirConsulta(q, ctx) {
   const series = seriesDe(q);
   if (!q?.tipos?.length || !series.length) return '';
   const m = METRICAS[q.metricas[0]];
-  const dim = q.agrupar !== 'ninguno' && !m.agruparSiempre && !q.metricas.every((k) => METRICAS[k].nombraGrupo) ? ` ${DIMENSIONES[q.agrupar].por.split(' (')[0]}` : '';
+  const dim = q.agrupar !== 'ninguno' && !m.agruparSiempre && !q.metricas.every((k) => nombraElGrupo(METRICAS[k], q.agrupar)) ? ` ${DIMENSIONES[q.agrupar].por.split(' (')[0]}` : '';
   const quien = filtrosTxt(q, ctx);
   const periodo = periodoTxt(q.desde, q.hasta);
   const soloComparacion = q.tipos.length === 1 && q.tipos[0] === 'comparacion';
@@ -1063,4 +980,4 @@ export function describirConsulta(q, ctx) {
   return [`${mayuscula(enumerar(q.tipos.map((t) => como[t])))} de ${minuscula(nombresJuntos(series))}${dim}`, quien, cuando, contra].filter(Boolean).join(' · ');
 }
 
-export { EQUIVALENCIAS };
+export { EQUIVALENCIAS, mesTxt, mesesEntre, periodoTxt, sumarMes };

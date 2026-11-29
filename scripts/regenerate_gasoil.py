@@ -76,6 +76,7 @@ from gasoil_importaciones import CAMMESA, escribir_despachos, extraer_despachos
 from gasoil_productos import centavos, escribir_naftas, escribir_productos, extraer_productos, serie_filtrada
 from gasoil_sesco import FUENTE as FUENTE_SESCO, escribir_sesco, extraer_sesco
 from gasoil_terminales import FUENTE as FUENTE_TERMINALES, escribir_terminales, extraer_terminales
+from analista_bases import escribir as escribir_bases_del_analista
 
 VOL = Path("/Volumes/comun/01. TABLEAU")
 DB = VOL / "EXP MKTS DATABASES/Revision Actual"
@@ -1089,6 +1090,10 @@ def generar(dry=False):
         "Precio derivados petroleo 1104 minorista y mayorista new.hyper",
         "Explora_ReporteGestion_Tableau_ready.xlsx (glicerina de Explora)"]
        + (["Informe Regalias CRUDO.xlsx"] if any(de_regalias.values()) else []), dry)
+
+    # Lista chica de nombres de las bases de public/data, para el Analista (sin cifras): tiene que
+    # salir de los archivos recién escritos, así que va al final
+    escribir_bases_del_analista(dry)
 
 
 if __name__ == "__main__":

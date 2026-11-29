@@ -15,10 +15,18 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
  *   vacio      texto del botón cuando no hay nada tildado ("Todas"). Sin `vacio` el menú
  *              pide al menos una opción: la última tildada no se puede destildar.
  *   nota       renglón de ayuda arriba de la lista
+ *
+ * Con una lista larga (empresas, países, localidades) aparece un buscador arriba; si es muy
+ * larga, se muestran las primeras y el resto se encuentra escribiendo.
  */
+const CON_BUSCADOR = 15;
+const MAX_A_LA_VISTA = 150;
+const llano = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export function MenuMultiple({ rotulo, opciones, elegidas, onChange, vacio, nota }) {
   const [abierto, setAbierto] = useState(false);
   const [aLaDerecha, setALaDerecha] = useState(false);
+  const [busca, setBusca] = useState('');
   const caja = useRef(null);
   const boton = useRef(null);
   const panel = useRef(null);
@@ -28,9 +36,24 @@ export function MenuMultiple({ rotulo, opciones, elegidas, onChange, vacio, nota
   const todas = grupos.flatMap((g) => g.opciones);
   const tildadas = todas.filter(([v]) => elegidas.includes(v));
   const obligatorio = vacio === undefined;
+  const conBuscador = todas.length > CON_BUSCADOR;
+  const buscado = llano(busca.trim());
+  // lo tildado se ve siempre; del resto, lo que coincide con lo escrito (o las primeras, si la lista es muy larga)
+  let aLaVista = 0;
+  const seVe = ([valor, texto]) => {
+    if (buscado) return llano(texto).includes(buscado);
+    if (elegidas.includes(valor)) return true;
+    aLaVista += 1;
+    return aLaVista <= MAX_A_LA_VISTA;
+  };
+  const visibles = grupos.map((g) => ({ ...g, opciones: g.opciones.filter(seVe) })).filter((g) => g.opciones.length);
+  const ocultas = todas.length - visibles.reduce((n, g) => n + g.opciones.length, 0);
 
   useEffect(() => {
-    if (!abierto) return undefined;
+    if (!abierto) {
+      setBusca('');
+      return undefined;
+    }
     const afuera = (e) => {
       if (caja.current && !caja.current.contains(e.target)) setAbierto(false);
     };
@@ -87,7 +110,18 @@ export function MenuMultiple({ rotulo, opciones, elegidas, onChange, vacio, nota
             </div>
           )}
           {nota && <p className="an-multi-nota">{nota}</p>}
-          {grupos.map((g) => (
+          {conBuscador && (
+            <input
+              type="search"
+              className="an-multi-busca"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder={`Buscar entre ${todas.length}`}
+              aria-label={`Buscar en ${rotulo}`}
+            />
+          )}
+          {buscado && !visibles.length && <p className="an-multi-nota">No hay ninguna opción con ese texto.</p>}
+          {visibles.map((g) => (
             <div key={g.titulo ?? 'unico'} className="an-multi-grupo">
               {g.titulo && <p className="an-multi-titulo">{g.titulo}</p>}
               {g.opciones.map(([valor, texto]) => {
@@ -102,6 +136,7 @@ export function MenuMultiple({ rotulo, opciones, elegidas, onChange, vacio, nota
               })}
             </div>
           ))}
+          {!buscado && ocultas > 0 && <p className="an-multi-nota an-multi-resto">Hay {ocultas} más: escribí arriba para encontrarlas.</p>}
         </div>
       )}
     </div>

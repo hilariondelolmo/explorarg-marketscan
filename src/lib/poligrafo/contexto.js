@@ -34,6 +34,7 @@ export const DATOS_DEL_SITIO = {
   goSectores: 'go_sectores', // gas oil vendido por sector (página /gas-oil)
   evidencia: 'evidencia', // precio publicado del biodiésel en pesos y retenciones
   rutasPuertos: 'rutas_puertos', // kilómetros por ruta de cada planta al puerto (mapa de plantas)
+  analistaBases: 'analista_bases', // nombres y fechas de las bases que las páginas bajan aparte (scripts/analista_bases.py); sin cifras
 };
 
 /**
@@ -61,6 +62,10 @@ export function armarContexto(d) {
   // El gas oil vendido por sector y por petrolera, y lo que compra y vende cada petrolera (para su corte).
   ctx.gasoilSectores = d.goSectores ?? null;
   ctx.petroleras = d.petroleras ?? null;
+  // La lista chica de nombres de las bases que la página baja aparte (src/lib/analista/bases.js) y, vacío, el lugar
+  // donde la página deja esas bases cuando las baja.
+  ctx.indice = d.analistaBases ?? null;
+  ctx.bases = {};
   // Y todas las series de precio del sitio, tal como vienen (src/lib/analista/productos.js las pasa de unidad).
   ctx.fuentesPrecio = {
     gasoilPrecios: d.gasoilPrecios ?? null,

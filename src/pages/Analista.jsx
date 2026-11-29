@@ -16,13 +16,15 @@ import comprasData from '../data/compras_cupo.json';
 import evidenciaData from '../data/evidencia.json';
 import petrolerasData from '../data/petroleras.json';
 import goSectoresData from '../data/go_sectores.json';
+import analistaBasesData from '../data/analista_bases.json';
 import { MenuMultiple } from '../components/agente/MenuMultiple.jsx';
 import { PanelPlegable } from '../components/agente/Plegable.jsx';
 import { useCuenta } from '../lib/cuenta/Cuenta.jsx';
 import { MINUTOS_DE_TANDA, aproxTokens, enTokens, horaDe } from '../lib/cuenta/config.js';
 import { fmt } from '../lib/format.js';
 import { useChartColors } from '../lib/theme.jsx';
-import { DIMENSIONES, EQUIVALENCIAS, FILTROS_DE, GRUPOS_PRODUCTO, METRICAS, ORDENAR_POR, ORDENES, PRODUCTOS, TIEMPOS, TIPOS, UNIDADES } from '../lib/analista/catalogo.js';
+import { basesNecesarias, rutaDeBase } from '../lib/analista/bases.js';
+import { COMBUSTIBLES, DIMENSIONES, EQUIVALENCIAS, FILTROS_DE, GRUPOS_PRODUCTO, METRICAS, ORDENAR_POR, ORDENES, PRODUCTOS, TIEMPOS, TIPOS, UNIDADES } from '../lib/analista/catalogo.js';
 import { ajustarConsulta, MAX_PEDIDO, opcionesDeMenu, rangoDe } from '../lib/analista/consulta.js';
 import { describirConsulta, etiquetaGrupo, mesesEntre, mesTxt, resolverConsulta } from '../lib/analista/motor.js';
 import { AUTOR, FUENTE_DATOS } from '../lib/poligrafo/catalogo.js';
@@ -39,6 +41,9 @@ import './Analista.css';
 // Los menús de qué mostrar, medida, producto y filtros son de selección múltiple
 // (HDO, 23/11/2026): el motor devuelve un bloque de resultado por cada cosa pedida.
 // Usa los estilos del Polígrafo (.pg) y suma los propios (.an).
+// Desde el 29/11/2026 también calcula con las bases que las páginas de Gas Oil bajan aparte
+// (importaciones por país, ventas por provincia, precio por provincia y bandera, terminales,
+// cada estación): no viajan con la página, se bajan cuando el pedido las necesita (bajarBase).
 
 // Pedidos de ejemplo ya traducidos: se abren sin consultar a la IA.
 const EJEMPLOS = [
@@ -50,10 +55,43 @@ const EJEMPLOS = [
   { id: 'brecha', titulo: 'Biodiésel contra gas oil: la diferencia de precio, mes a mes', consulta: { tipo: 'evolucion', metrica: 'brecha_precio', producto: 'biodiesel', productoBase: 'gasoil_fosil', tiempo: 'mes', desde: '2024-01' } },
   { id: 'aceite', titulo: 'El precio del aceite según la distancia al puerto', consulta: { tipo: 'ranking', metrica: 'precio_aceite', orden: 'menor', desde: '2024-01' } },
   { id: 'capacidad', titulo: 'Cuánto usan de su capacidad las integradas y las no integradas', consulta: { tipo: 'evolucion', metrica: 'uso_capacidad', agrupar: 'categoria', tiempo: 'anio', desde: '2010-01' } },
+  { id: 'surtidor', titulo: 'El precio del gas oil en el surtidor, provincia por provincia', consulta: { tipo: 'ranking', metrica: 'precio_canal_surtidor', agrupar: 'jurisdiccion' } },
+  { id: 'importaciones', titulo: 'De qué países viene el gas oil importado y a qué precio', consulta: { tipo: 'ranking', metricas: ['importacion_toneladas', 'importacion_precio'], agrupar: 'origen' } },
+  { id: 'provincias', titulo: 'Cuánto gas oil se vende en cada provincia', consulta: { tipo: 'ranking', metrica: 'ventas_combustible', combustibles: ['gasoil'], agrupar: 'jurisdiccion' } },
 ];
 
-const FAMILIAS = { empresas: 'Elaboradoras', compras: 'Petroleras', corte: 'Corte obligatorio y gas oil del país', gasoil: 'Ventas de gas oil', petroleras: 'Corte de cada petrolera', precios: 'Precios y márgenes', canales: 'Precio del gas oil por canal', aceite: 'Aceite' };
-const ROTULO_FILTRO = { categoria: 'Categoría', provincia: 'Provincia', localidad: 'Localidad', grupo: 'Grupo económico', camara: 'Cámara', empresa: 'Empresa', petrolera: 'Petrolera', vendedora: 'Petrolera', sector: 'Sector', canal: 'Canal de venta', distribucion: 'Canal de distribución' };
+// Las bases que no viajan con la página: se bajan una sola vez, cuando un pedido las necesita.
+const bajando = new Map();
+function bajarBase(clave) {
+  if (!bajando.has(clave)) {
+    const pedido = fetch(`/data/${rutaDeBase(clave)}`)
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json();
+      })
+      .catch((e) => {
+        // un mes sin archivo de estaciones se saltea; cualquier otra falla se puede volver a intentar
+        if (clave.startsWith('mes:')) return null;
+        bajando.delete(clave);
+        throw e;
+      });
+    bajando.set(clave, pedido);
+  }
+  return bajando.get(clave);
+}
+
+const FAMILIAS = {
+  empresas: 'Elaboradoras', compras: 'Petroleras', corte: 'Corte obligatorio y gas oil del país', gasoil: 'Ventas de gas oil', petroleras: 'Corte de cada petrolera',
+  sesco: 'Ventas de combustibles por provincia y empresa', importaciones: 'Importaciones de gas oil por importador y país', precios: 'Precios y márgenes',
+  canales: 'Gas oil por canal, provincia y bandera', relevamiento: 'Naftas, kerosene y gas oil grado 1 por canal', estaciones: 'Estaciones de servicio, una por una',
+  terminales: 'Precios en planta, por terminal', refinacion: 'Márgenes de refinación', aceite: 'Aceite',
+};
+const ROTULO_FILTRO = {
+  categoria: 'Categoría', provincia: 'Provincia', localidad: 'Localidad', grupo: 'Grupo económico', camara: 'Cámara', empresa: 'Empresa', petrolera: 'Petrolera', vendedora: 'Petrolera',
+  sector: 'Sector', canal: 'Canal de venta', distribucion: 'Canal de distribución', jurisdiccion: 'Provincia', comercializadora: 'Empresa', bandera: 'Bandera', negocio: 'Tipo de negocio',
+  importador: 'Importador', origen: 'País de origen', procedencia: 'País de procedencia', terminal: 'Terminal', despachante: 'Empresa', poblacion: 'Localidad',
+};
+const FILTROS_EN_MASCULINO = ['grupo', 'sector', 'canal', 'distribucion', 'negocio', 'importador', 'origen', 'procedencia'];
 const TOPES = [5, 10, 15, 20, 30, 60];
 
 const nf = (n, d = 0) => Number(n).toLocaleString('es-AR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -222,6 +260,11 @@ function Controles({ q, ctx, cambiar }) {
           <MenuMultiple rotulo={conBrecha ? 'Producto' : 'De qué'} elegidas={q.productos} onChange={(v) => cambiar({ productos: v })} opciones={productos} />
         </Campo>
       )}
+      {q.metricas.includes('ventas_combustible') && (
+        <Campo rotulo="Combustible" ancho multiple>
+          <MenuMultiple rotulo="Combustible" elegidas={q.combustibles} onChange={(v) => cambiar({ combustibles: v })} opciones={Object.entries(COMBUSTIBLES).map(([k, c]) => [k, titulo(c.etiqueta)])} />
+        </Campo>
+      )}
       {conPrecio && (
         <Campo rotulo="Unidad">
           <Opciones valor={q.unidad} onChange={(v) => cambiar({ unidad: v })} opciones={Object.entries(UNIDADES).map(([k, u]) => [k, u.etiqueta])} />
@@ -269,7 +312,7 @@ function Controles({ q, ctx, cambiar }) {
             elegidas={q.filtros[f] ?? []}
             onChange={(v) => filtro(f, v)}
             opciones={menus[f].map((v) => [v, etiquetaGrupo(f, v, ctx)])}
-            vacio={['grupo', 'sector', 'canal', 'distribucion'].includes(f) ? 'Todos' : 'Todas'}
+            vacio={FILTROS_EN_MASCULINO.includes(f) ? 'Todos' : 'Todas'}
           />
         </Campo>
       ))}
@@ -419,7 +462,7 @@ export default function Analista({ soloEjemplos = false }) {
   // lo que cuesta consultar ahora: llega del servidor (null en la copia local sin cuentas)
   const precio = cuenta.precioDe('analista');
   const sinCredito = precio !== null && cuenta.saldo < precio.estimado;
-  const ctx = useMemo(
+  const ctxBase = useMemo(
     () =>
       armarContexto({
         empresas: empresasData,
@@ -437,9 +480,14 @@ export default function Analista({ soloEjemplos = false }) {
         evidencia: evidenciaData,
         petroleras: petrolerasData,
         goSectores: goSectoresData,
+        analistaBases: analistaBasesData,
       }),
     []
   );
+  // las bases que se bajaron hasta ahora (por su clave): el motor las lee de ctx.bases
+  const [bases, setBases] = useState({});
+  const [errorDeBases, setErrorDeBases] = useState(null);
+  const ctx = useMemo(() => ({ ...ctxBase, bases }), [ctxBase, bases]);
 
   const [texto, setTexto] = useState('');
   const [analizando, setAnalizando] = useState(false);
@@ -531,8 +579,24 @@ export default function Analista({ soloEjemplos = false }) {
       return { ...c, consulta, avisos, editado: true };
     });
 
+  // lo que el pedido necesita y todavía no se bajó: se pide y, cuando llega, se calcula
+  const faltan = useMemo(() => (caso ? basesNecesarias(caso.consulta).filter((clave) => !(clave in bases)) : []), [caso, bases]);
+  const claveDeFaltan = faltan.join('|');
+  useEffect(() => {
+    if (!claveDeFaltan) return undefined;
+    let vivo = true;
+    setErrorDeBases(null);
+    const claves = claveDeFaltan.split('|');
+    Promise.all(claves.map((clave) => bajarBase(clave).then((datos) => [clave, datos])))
+      .then((pares) => vivo && setBases((b) => ({ ...b, ...Object.fromEntries(pares) })))
+      .catch(() => vivo && setErrorDeBases('No se pudieron bajar los datos de ese pedido. Revisá la conexión y volvé a intentarlo.'));
+    return () => {
+      vivo = false;
+    };
+  }, [claveDeFaltan]);
+
   // un bloque por cada cosa tildada en "Qué mostrar" (y por medida, cuando juntas no se leerían)
-  const bloques = useMemo(() => (caso ? resolverConsulta(caso.consulta, ctx) : []), [caso, ctx]);
+  const bloques = useMemo(() => (caso && !faltan.length ? resolverConsulta(caso.consulta, ctx) : []), [caso, ctx, faltan]);
   const sinMotor = error?.codigo === 'sin_sesion' || error?.codigo === 'sin_motor';
 
   return (
@@ -672,6 +736,11 @@ export default function Analista({ soloEjemplos = false }) {
 
             {/* si algo del pedido no se pudo calcular, arranca abierto: el motivo no puede quedar escondido */}
             <PanelPlegable paso={2} titulo="Resultado" abierto={bloques.some((b) => !b.ok)}>
+              {faltan.length > 0 && (
+                <p className={errorDeBases ? 'pg-motivo' : 'an-cargando'} role="status">
+                  {errorDeBases ?? 'Bajando los datos de ese pedido. Tarda unos segundos la primera vez.'}
+                </p>
+              )}
               {bloques.map((b, i) => (
                 // eslint-disable-next-line react/no-array-index-key
                 <div className="an-bloque" key={i}>

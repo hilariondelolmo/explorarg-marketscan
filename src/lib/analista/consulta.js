@@ -8,7 +8,7 @@
 
 import { conNombresPublicos } from '../poligrafo/catalogo.js';
 import { norm, parsearSujeto, resolverPeriodo } from '../poligrafo/motor.js';
-import { DIMENSIONES, EQUIVALENCIAS, FILTROS_DE, METRICAS, ORDENAR_POR, ORDENES, PRODUCTOS, TIEMPOS, TIPOS, TOPE_MAXIMO, UNIDADES } from './catalogo.js';
+import { ALIAS_DE, COMBUSTIBLES, DIMENSIONES, EQUIVALENCIAS, FILTROS_DE, MAX_MESES, MESES_POR_DEFECTO, METRICAS, ORDENAR_POR, ORDENES, PRODUCTOS, TIEMPOS, TIPOS, TOPE_MAXIMO, UNIDADES } from './catalogo.js';
 import { mesesConPrecio, serieAuxiliar, unidadPorDefecto } from './productos.js';
 import { enumerar, mesesEntre, mesTxt, minuscula, nombreDeLaMedida, seriesDe, sumarMes } from './motor.js';
 
@@ -32,7 +32,7 @@ export const ESQUEMA_CONSULTA = {
   additionalProperties: false,
   required: [
     'entendido', 'motivo', 'tipos', 'metricas', 'agrupar', 'tiempo', 'sujeto', 'petrolera', 'periodo', 'periodo_inicial',
-    'orden', 'ordenar_por', 'tope', 'productos', 'producto_base', 'equivalencia', 'unidad', 'aclaracion',
+    'orden', 'ordenar_por', 'tope', 'productos', 'producto_base', 'equivalencia', 'unidad', 'combustibles', 'aclaracion',
   ],
   properties: {
     entendido: { type: 'string', enum: ['si', 'no'] },
@@ -52,20 +52,37 @@ export const ESQUEMA_CONSULTA = {
     producto_base: { type: 'string', enum: conNinguno(PRODUCTOS) },
     equivalencia: { type: 'string', enum: conNinguno(EQUIVALENCIAS) },
     unidad: { type: 'string', enum: conNinguno(UNIDADES) },
+    combustibles: listaDe(COMBUSTIBLES),
     aclaracion: { type: 'string' },
   },
 };
+
+// las partes de sujeto que no son filtros de elaboradoras: se leen contra las listas de su grupo de datos
+const PARTES_PROPIAS = ['sector', 'canal', 'distribucion', 'jurisdiccion', 'comercializadora', 'bandera', 'negocio', 'importador', 'origen', 'procedencia', 'pais', 'terminal', 'despachante', 'poblacion'];
 
 const esMes = (s) => typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
 
 /** Desde y hasta qué mes hay datos para las medidas del pedido (todas salen del mismo grupo de datos). */
 export function rangoDe(q, ctx) {
   const familia = METRICAS[q.metricas?.[0]]?.familia;
+  if (familia === 'relevamiento' && ctx.indice?.relevamiento?.precios) {
+    // cada precio del relevamiento por producto tiene sus fechas (el gas oil grado 1 se dejó de informar en 2013)
+    const rangos = (q.metricas ?? []).map((k) => METRICAS[k]?.relevado).filter(Boolean).map((x) => ctx.indice.relevamiento.precios[`p${x.tipo}_${x.prod}`]).filter(Boolean);
+    if (rangos.length) return [rangos.map((x) => x[0]).sort()[0], rangos.map((x) => x[1]).sort().at(-1)];
+  }
   if (familia === 'compras' && ctx.compras?.meses?.length) return [ctx.compras.meses[0], ctx.compras.meses[ctx.compras.meses.length - 1]];
   if (familia === 'corte' && ctx.corteMensual?.length) return [ctx.corteMensual[0].fecha, ctx.corteMensual[ctx.corteMensual.length - 1].fecha];
   if (familia === 'gasoil' && ctx.gasoilSectores?.mensual_total?.length) return [ctx.gasoilSectores.mensual_total[0].fecha, ctx.gasoilSectores.mensual_total[ctx.gasoilSectores.mensual_total.length - 1].fecha];
   if (familia === 'petroleras' && ctx.petroleras?.go_mensual?.length) return [ctx.petroleras.go_mensual[0].fecha, ctx.petroleras.go_mensual[ctx.petroleras.go_mensual.length - 1].fecha];
-  if (familia === 'canales' && ctx.fuentesPrecio?.gasoilPrecios?.meses?.length) return [ctx.fuentesPrecio.gasoilPrecios.meses[0], ctx.fuentesPrecio.gasoilPrecios.meses[ctx.fuentesPrecio.gasoilPrecios.meses.length - 1]];
+  if (['canales', 'relevamiento', 'refinacion'].includes(familia) && ctx.fuentesPrecio?.gasoilPrecios?.meses?.length) return [ctx.fuentesPrecio.gasoilPrecios.meses[0], ctx.fuentesPrecio.gasoilPrecios.meses[ctx.fuentesPrecio.gasoilPrecios.meses.length - 1]];
+  // las bases que la página baja aparte: las fechas vienen en la lista de nombres (ctx.indice)
+  const indice = ctx.indice?.[familia];
+  if (familia === 'sesco' && indice) {
+    // de los combustibles tildados, de la primera fecha a la última en que hay ventas de alguno
+    const fichas = (q.combustibles ?? []).flatMap((k) => COMBUSTIBLES[k]?.de ?? [k]).map((id) => indice.productos.find((x) => x.id === id)).filter(Boolean);
+    if (fichas.length) return [fichas.map((x) => x.desde).sort()[0], fichas.map((x) => x.hasta).sort().at(-1)];
+  }
+  if (indice?.desde && indice?.hasta) return [indice.desde, indice.hasta];
   if (familia === 'aceite' && ctx.aceite?.meses?.length) return [ctx.aceite.meses[0].fecha, ctx.aceite.meses[ctx.aceite.meses.length - 1].fecha];
   if (familia === 'precios' && ctx.precios) {
     // con varios precios, de la primera fecha a la última en que hay alguno
@@ -80,6 +97,15 @@ export function rangoDe(q, ctx) {
     if (rango) return rango;
   }
   return [ctx.primerMes, ctx.ultimo];
+}
+
+// las localidades de las estaciones, sin repetir (una misma puede estar en dos provincias)
+const LOCALIDADES = new WeakMap();
+function localidadesDe(ctx) {
+  const porProvincia = ctx.indice?.estaciones?.localidades;
+  if (!porProvincia) return [];
+  if (!LOCALIDADES.has(porProvincia)) LOCALIDADES.set(porProvincia, [...new Set(Object.values(porProvincia).flat())].sort((a, b) => a.localeCompare(b, 'es')));
+  return LOCALIDADES.get(porProvincia);
 }
 
 /** Las listas de los menús de la página. */
@@ -98,6 +124,17 @@ export function opcionesDeMenu(ctx) {
     // el precio del gas oil por canal: los canales del relevamiento de precios
     canal: ctx.fuentesPrecio?.gasoilPrecios?.canales_comercializacion ?? [],
     distribucion: ctx.fuentesPrecio?.gasoilPrecios?.canales_distribucion ?? [],
+    // las bases que la página baja aparte: los nombres vienen de la lista chica (ctx.indice) y del relevamiento de precios
+    jurisdiccion: ctx.indice?.sesco?.provincias ?? [],
+    comercializadora: ctx.indice?.sesco?.empresas ?? [],
+    bandera: [...(ctx.fuentesPrecio?.gasoilPrecios?.banderas ?? [])].sort((a, b) => a.localeCompare(b, 'es')),
+    negocio: ctx.fuentesPrecio?.gasoilPrecios?.tipos_negocio ?? [],
+    importador: ctx.indice?.importaciones?.importadores ?? [],
+    origen: ctx.indice?.importaciones?.paises ?? [],
+    procedencia: ctx.indice?.importaciones?.paises ?? [],
+    terminal: ctx.indice?.terminales?.terminales ?? [],
+    despachante: ctx.indice?.terminales?.empresas ?? [],
+    poblacion: localidadesDe(ctx),
     vendedora: [...new Set([...(ctx.gasoilSectores?.mensual_petrolera ?? []).map((x) => x.petrolera), ...(ctx.petroleras?.go_mensual ?? []).flatMap((x) => Object.keys(x).filter((k) => k !== 'fecha'))])].sort((a, b) => a.localeCompare(b, 'es')),
   };
 }
@@ -129,7 +166,7 @@ const basePorDefecto = (producto) => {
  * de los datos que hay. Devuelve { consulta, avisos }. Es idempotente.
  *
  * La consulta que sale tiene siempre esta forma (los menús de selección múltiple son listas):
- *   tipos, metricas, productos, productosBase, equivalencias, unidad, filtros { menú: [valores] },
+ *   tipos, metricas, productos, productosBase, equivalencias, unidad, combustibles, filtros { menú: [valores] },
  *   agrupar, tiempo, desde, hasta, desde0, hasta0, orden, ordenarPor, ordenMedida, tope.
  */
 export function ajustarConsulta(entrada, ctx) {
@@ -182,6 +219,13 @@ export function ajustarConsulta(entrada, ctx) {
     }
   }
 
+  // los combustibles de las tablas SESCO (solo para las ventas de combustibles): el gas oil si el pedido no dice cuál
+  q.combustibles = [];
+  if (metricas.includes('ventas_combustible')) {
+    q.combustibles = enOrden(lista(entrada.combustibles ?? entrada.combustible), COMBUSTIBLES);
+    if (!q.combustibles.length) q.combustibles = ['gasoil'];
+  }
+
   // por qué se agrupa
   q.agrupar = m.agruparSiempre ?? (m.dims.includes(entrada.agrupar) ? entrada.agrupar : NINGUNO);
 
@@ -217,7 +261,7 @@ export function ajustarConsulta(entrada, ctx) {
   q.hasta = entrada.hasta;
   const [min, max] = rangoDe(q, ctx);
   if (!esMes(q.hasta)) q.hasta = max;
-  if (!esMes(q.desde)) q.desde = sumarMes(q.hasta, -11);
+  if (!esMes(q.desde)) q.desde = sumarMes(q.hasta, -((MESES_POR_DEFECTO[familia] ?? 12) - 1));
   if (q.desde > q.hasta) [q.desde, q.hasta] = [q.hasta, q.desde];
   const pedido = [q.desde, q.hasta];
   if (q.hasta > max) q.hasta = max;
@@ -231,6 +275,13 @@ export function ajustarConsulta(entrada, ctx) {
     const series = seriesDe(q);
     const deQue = series.length === 1 ? minuscula(nombreDeLaMedida(series[0])) : 'las medidas elegidas';
     avisos.push(`De ${deQue} hay datos de ${mesTxt(min)} a ${mesTxt(max)}: el período se ajustó a eso.`);
+  }
+
+  // las estaciones una por una: cada mes es un archivo que baja la página, así que el pedido tiene un tope de meses
+  const maxMeses = MAX_MESES[familia];
+  if (maxMeses && mesesEntre(q.desde, q.hasta).length > maxMeses) {
+    q.desde = sumarMes(q.hasta, -(maxMeses - 1));
+    avisos.push(`Las estaciones una por una se ven hasta ${maxMeses} meses por pedido: quedaron los últimos ${maxMeses} del período.`);
   }
 
   q.desde0 = null;
@@ -247,6 +298,7 @@ export function ajustarConsulta(entrada, ctx) {
     if (q.hasta0 > max) q.hasta0 = max;
     if (q.desde0 < min) q.desde0 = min;
     if (q.desde0 > q.hasta0) q.hasta0 = q.desde0;
+    if (maxMeses && mesesEntre(q.desde0, q.hasta0).length > maxMeses) q.desde0 = sumarMes(q.hasta0, -(maxMeses - 1));
     if (mesesEntre(q.desde0, q.hasta0).length !== largo && ms.some((x) => x.aditiva)) {
       avisos.push('Los dos períodos no duran lo mismo: en una medida que se suma, la comparación queda despareja.');
     }
@@ -295,6 +347,8 @@ export function desdeModelo(cruda, ctx) {
   // lo mismo con el sector (ventas de gas oil) y el canal de venta (precios)
   if (agrupar === 'sector' && familia === 'canales') agrupar = 'canal';
   if (agrupar === 'canal' && familia === 'gasoil') agrupar = 'sector';
+  // "por provincia", "por empresa": el nombre general se lleva al del grupo de datos (ALIAS_DE)
+  agrupar = ALIAS_DE[familia]?.[agrupar] ?? agrupar;
   const q = {
     tipos,
     metricas,
@@ -310,6 +364,7 @@ export function desdeModelo(cruda, ctx) {
     productoBase: cruda.producto_base,
     equivalencia: cruda.equivalencia,
     unidad: cruda.unidad,
+    combustibles: lista(cruda.combustibles),
   };
 
   if (cruda.sujeto && norm(cruda.sujeto) !== 'TOTAL') {
@@ -317,17 +372,30 @@ export function desdeModelo(cruda, ctx) {
     // los sectores y los canales del gas oil no son filtros de empresas: se leen acá, contra las listas del gas oil
     const deGasoilPartes = [];
     const deEmpresa = [];
-    for (const parte of cruda.sujeto.split('+')) (/^\s*(sector|canal|distribucion)\s*:/i.test(parte) ? deGasoilPartes : deEmpresa).push(parte);
-    const DONDE = { sector: 'las ventas de gas oil', canal: 'el relevamiento de precios', distribucion: 'el relevamiento de precios' };
+    const deElaboradoras = familia === 'empresas' || familia === 'compras';
+    for (const parte of cruda.sujeto.split('+')) {
+      const tipo = parte.includes(':') ? parte.slice(0, parte.indexOf(':')).trim().toLowerCase() : '';
+      // fuera de las elaboradoras, "provincia", "empresa" o "localidad" hablan de otra cosa: de las ventas, de las estaciones, de quien importa
+      const propia = PARTES_PROPIAS.includes(tipo) || (!deElaboradoras && Boolean(ALIAS_DE[familia]?.[tipo]));
+      (propia ? deGasoilPartes : deEmpresa).push(parte);
+    }
+    const DONDE = {
+      sector: 'las ventas de gas oil', canal: 'el relevamiento de precios', distribucion: 'el relevamiento de precios', negocio: 'el relevamiento de precios', bandera: 'las banderas del relevamiento de precios',
+      jurisdiccion: 'las provincias', comercializadora: 'las empresas de las tablas de ventas', importador: 'los importadores de gas oil', origen: 'los países de las importaciones',
+      procedencia: 'los países de las importaciones', terminal: 'las terminales de despacho', despachante: 'las empresas con terminales', poblacion: 'las localidades con estaciones',
+    };
     for (const parte of deGasoilPartes) {
       let tipo = parte.slice(0, parte.indexOf(':')).trim().toLowerCase();
       const nombre = parte.slice(parte.indexOf(':') + 1).trim();
       // "el agro" es un sector en las ventas (volumen) y un canal de venta en los precios: vale el del grupo de la medida
       if (tipo === 'sector' && familia === 'canales') tipo = 'canal';
       if (tipo === 'canal' && familia === 'gasoil') tipo = 'sector';
-      const valor = validarFiltro(nombre, opcionesDeMenu(ctx)[tipo]);
+      tipo = ALIAS_DE[familia]?.[tipo] ?? tipo;
+      const opciones = FILTROS_DE[familia].includes(tipo) ? opcionesDeMenu(ctx)[tipo] : null;
+      const valor = opciones ? validarFiltro(nombre, opciones) : null;
       if (valor) q.filtros[tipo] = [...(q.filtros[tipo] ?? []), valor];
-      else avisos.push(`No encuentro «${texto(nombre, 60)}» en ${DONDE[tipo]}.`);
+      else if (opciones) avisos.push(`No encuentro «${texto(nombre, 60)}» en ${DONDE[tipo] ?? 'los datos de ese pedido'}.`);
+      else avisos.push(`«${texto(parte.trim(), 60)}» no es un filtro de ${minuscula(METRICAS[metricas[0]].nombre)}: no se tuvo en cuenta.`);
     }
     const partes = deEmpresa.map((parte) => parsearSujeto(parte, ctx));
     const mala = partes.find((s) => !s.ok);
@@ -336,10 +404,11 @@ export function desdeModelo(cruda, ctx) {
   }
   if (cruda.petrolera && cruda.petrolera !== NINGUNO) {
     // pueden venir varias, unidas con "+": entran las que están en los datos y se avisa de las que no
-    const filtro = deGasoil ? 'vendedora' : 'petrolera';
-    for (const nombre of cruda.petrolera.split('+').map((s) => s.trim()).filter(Boolean)) {
+    // la petrolera que compra biodiésel, la que vende gas oil, la bandera, la que importa: según de qué datos se hable
+    const filtro = ALIAS_DE[familia]?.petrolera ?? (deGasoil ? 'vendedora' : 'petrolera');
+    for (const nombre of FILTROS_DE[familia].includes(filtro) ? cruda.petrolera.split('+').map((s) => s.trim()).filter(Boolean) : []) {
       const p = validarFiltro(nombre, opcionesDeMenu(ctx)[filtro]);
-      if (p) q.filtros[filtro] = [...(q.filtros[filtro] ?? []), p];
+      if (p) q.filtros[filtro] = [...new Set([...(q.filtros[filtro] ?? []), p])];
       else avisos.push(`No encuentro la petrolera «${texto(nombre, 60)}» en ${deGasoil ? 'las ventas de gas oil' : 'los datos'} del sitio.`);
     }
   }
@@ -349,7 +418,8 @@ export function desdeModelo(cruda, ctx) {
     q.desde = per.desde;
     q.hasta = per.hasta;
   } else if (metricas.some((k) => METRICAS[k].sinTiempo !== true)) {
-    avisos.push(per?.motivo ? `${per.motivo} Se toman los últimos 12 meses.` : 'El pedido no decía el período: se toman los últimos 12 meses con datos.');
+    const porDefecto = MESES_POR_DEFECTO[familia] === 1 ? ['Se toma el último mes.', 'se toma el último mes con datos.'] : ['Se toman los últimos 12 meses.', 'se toman los últimos 12 meses con datos.'];
+    avisos.push(per?.motivo ? `${per.motivo} ${porDefecto[0]}` : `El pedido no decía el período: ${porDefecto[1]}`);
   }
   const per0 = cruda.periodo_inicial ? resolverPeriodo(cruda.periodo_inicial, ctx) : null;
   if (per0?.ok) {

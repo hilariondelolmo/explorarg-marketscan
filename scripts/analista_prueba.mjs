@@ -17,17 +17,37 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { armarContexto, DATOS_DEL_SITIO } from '../src/lib/poligrafo/contexto.js';
 import { SENADORES, VOTACION } from '../src/data/mapa-recinto.js';
-import { DIMENSIONES, FILTROS_DE, GRUPOS_PRODUCTO, METRICAS, PRODUCTOS, TOPE_MAXIMO, UNIDADES } from '../src/lib/analista/catalogo.js';
+import { COMBUSTIBLES, DIMENSIONES, FILTROS_DE, GRUPOS_PRODUCTO, METRICAS, PRODUCTOS, TOPE_MAXIMO, UNIDADES } from '../src/lib/analista/catalogo.js';
 import { MESES_SIN_PRECIO_DE_GASOIL, precioDe } from '../src/lib/analista/productos.js';
-import { ajustarConsulta, desdeModelo, ESQUEMA_CONSULTA, opcionesDeMenu } from '../src/lib/analista/consulta.js';
-import { describirConsulta, ejecutarConsulta, etiquetaGrupo, resolverConsulta, seriesDe } from '../src/lib/analista/motor.js';
-import { armarConsignaAnalista } from '../server/analista/consigna.js';
+import { ajustarConsulta, desdeModelo, ESQUEMA_CONSULTA, opcionesDeMenu, rangoDe } from '../src/lib/analista/consulta.js';
+import { describirConsulta, ejecutarConsulta as ejecutarSinBases, etiquetaGrupo, resolverConsulta as resolverSinBases, seriesDe } from '../src/lib/analista/motor.js';
+import { ARCHIVO_DE_BASE, MESES_ANOMALOS_DE_NAFTAS, basesNecesarias, rutaDeBase } from '../src/lib/analista/bases.js';
+import { armarConsignaAnalista, EJEMPLOS as EJEMPLOS_DE_LA_CONSIGNA } from '../server/analista/consigna.js';
 import { gasoilPorSector, margenesBiodiesel } from '../src/lib/poligrafo/sitio.js';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const leer = (n) => JSON.parse(readFileSync(path.join(raiz, 'src/data', `${n}.json`), 'utf8'));
 const crudo = Object.fromEntries(Object.entries(DATOS_DEL_SITIO).map(([nombre, archivo]) => [nombre, leer(archivo)]));
 const ctx = armarContexto({ ...crudo, recinto: { SENADORES, VOTACION } });
+
+// Las bases que la página baja aparte (public/data): acá se leen del disco. Las estaciones de cada mes,
+// recién cuando un pedido las necesita, como hace la página.
+const leerPublico = (ruta) => JSON.parse(readFileSync(path.join(raiz, 'public/data', ruta), 'utf8'));
+const publicas = Object.fromEntries(Object.keys(ARCHIVO_DE_BASE).map((clave) => [clave, leerPublico(rutaDeBase(clave))]));
+Object.assign(ctx.bases, publicas);
+function conBases(consulta) {
+  for (const clave of basesNecesarias(consulta)) {
+    if (ctx.bases[clave]) continue;
+    try {
+      ctx.bases[clave] = leerPublico(rutaDeBase(clave));
+    } catch {
+      /* un mes sin archivo: el motor lo saltea */
+    }
+  }
+  return consulta;
+}
+const ejecutarConsulta = (q, c) => ejecutarSinBases(conBases(q), c);
+const resolverConsulta = (q, c) => resolverSinBases(conBases(q), c);
 
 let fallas = 0;
 function control(nombre, obtenido, esperado) {
@@ -333,11 +353,14 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const pares = claves.flatMap((a, i) => claves.slice(i + 1).filter((b) => METRICAS[b].familia === METRICAS[a].familia).map((b) => [a, b]));
   const malas = [];
   let bloquesVistos = 0;
+  // una medida cuyos datos terminaron antes del período (el gas oil grado 1 se informó hasta 2013) da "sin datos"
+  // en su bloque: es la respuesta correcta, no una falla
+  const terminoAntes = (a) => a.metricas.some((k) => rangoDe({ ...a, metricas: [k] }, ctx)[1] < a.desde);
   for (const metricas of pares) for (const tipos of subconjuntos) for (const agrupar of ['ninguno', 'empresa', 'categoria']) {
     const a = ajustarConsulta({ tipos, metricas, agrupar }, ctx).consulta;
     const bloques = resolverConsulta(a, ctx);
     bloquesVistos += bloques.length;
-    if (bloques.some((b) => !b.ok) || !igual(ajustarConsulta(a, ctx).consulta, a)) malas.push(`${metricas.join('+')}/${tipos.join('+')}/${agrupar}`);
+    if ((bloques.some((b) => !b.ok) && !terminoAntes(a)) || !igual(ajustarConsulta(a, ctx).consulta, a)) malas.push(`${metricas.join('+')}/${tipos.join('+')}/${agrupar}`);
   }
   control(`regla · ${pares.length * subconjuntos.length * 3} combinaciones de dos medidas, tipos y agrupación: todos los bloques (${bloquesVistos}) dan un resultado y el control es estable`, malas, []);
 }
@@ -405,7 +428,9 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   control('regla · todo tipo de filtro que la consigna le deja usar a la IA tiene su menú en la página', [tiposDeSujeto, tiposDeSujeto.filter((t) => !FILTROS_DE.empresas.includes(t) || !menus[t]?.length)], [['categoria', 'empresa', 'grupo', 'provincia', 'localidad', 'camara'], []]);
   // lo que la consigna le pone de ejemplo a la IA tiene que existir en los datos: un ejemplo con un
   // nombre que no está le enseña a escribir filtros que después se caen
-  const ejemplos = [...consigna.matchAll(/^Consulta: (\{.*\})$/gm)].map((m) => JSON.parse(m[1]));
+  // la consigna muestra entera la primera consulta y, de las demás, lo que cambia: acá se controlan enteras
+  const ejemplos = EJEMPLOS_DE_LA_CONSIGNA.map(([, json]) => json);
+  control('regla · la consigna trae todos los ejemplos, con su pedido', [[...consigna.matchAll(/^Consulta: (\{.*\})$/gm)].length, EJEMPLOS_DE_LA_CONSIGNA.filter(([pedido]) => !consigna.includes(`Pedido: ${pedido}\n`)).length], [ejemplos.length, 0]);
   const sujetosDeMuestra = [...consigna.matchAll(/"((?:categoria|empresa|grupo|provincia|localidad|camara):[^"]+)"/g)].map((m) => m[1]);
   // y escrito tal cual: la consigna le pide a la IA el valor "igual que en Valores válidos"
   const partesDe = (sujeto) => (sujeto && sujeto !== 'total' ? sujeto.split('+').map((p) => [p.slice(0, p.indexOf(':')), p.slice(p.indexOf(':') + 1)]) : []);
@@ -550,7 +575,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   // ---- el inventario: cada archivo de datos del sitio, o lo usa el Analista, o está anotado acá con el motivo.
   // Un archivo nuevo en src/data hace fallar este control hasta que se decida qué se hace con él.
-  const LO_USA = ['empresas', 'mercado', 'corte', 'capacidad', 'precio_aceite_rosario', 'datos_tecnicos', 'gasoil_precios', 'gasoil_ranking', 'icl_ico2', 'naftas_precios', 'bioetanol_precios', 'compras_cupo', 'evidencia', 'petroleras', 'go_sectores'];
+  const LO_USA = ['empresas', 'mercado', 'corte', 'capacidad', 'precio_aceite_rosario', 'datos_tecnicos', 'gasoil_precios', 'gasoil_ranking', 'icl_ico2', 'naftas_precios', 'bioetanol_precios', 'compras_cupo', 'evidencia', 'petroleras', 'go_sectores', 'analista_bases'];
   const PENDIENTES = {
     // bases con números que el Analista todavía no calcula (están en las páginas del sitio)
     gestion: 'secretarios de Energía, presidencias y fórmulas de precio (Cumplimiento Corte)',
@@ -567,18 +592,14 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // la lista de archivos que lee la función publicada (api/analista.js) tiene que ser esa misma
   const enLaFuncion = readFileSync(path.join(raiz, 'api/analista.js'), 'utf8').match(/const ARCHIVOS = \[([^\]]+)\]/)[1].match(/'([^']+)'/g).map((x) => DATOS_DEL_SITIO[x.slice(1, -1)]);
   control('inventario · lo que usa el Analista es lo que lee la función publicada', [[...LO_USA].sort(), enLaFuncion.includes(undefined)], [[...enLaFuncion].sort(), false]);
-  // además de src/data, el sitio tiene datos que las páginas bajan aparte (public/data): el Analista todavía no los usa
+  // además de src/data, el sitio tiene datos que las páginas bajan aparte (public/data): desde el 29/11/2026 el
+  // Analista los usa (src/lib/analista/bases.js). Lo que no usa queda anotado con el motivo.
+  const PUBLICOS_QUE_USA = [...Object.values(ARCHIVO_DE_BASE).map((a) => `${a}.json`), 'gasoil_mes'];
   const PUBLICOS_PENDIENTES = {
-    'gasoil_retail.json': 'precio y volumen del gas oil por provincia, bandera y canal (Gas Oil, Ventas)',
-    'gasoil_sesco.json': 'ventas de combustibles por provincia, empresa y sector (Tablas SESCO)',
-    'gasoil_productos.json': 'precios del relevamiento por producto y canal, con los filtros del Ranking',
-    'gasoil_importaciones.json': 'importaciones de gas oil por importador y país',
-    'gasoil_terminales.json': 'terminales de despacho (mapa)',
-    'gasoil_bocas': 'precio por boca de expendio',
-    'gasoil_mes': 'bocas relevadas en cada mes (mapa)',
+    gasoil_bocas: 'la historia de cada boca, partida por operador: son los mismos datos que gasoil_mes (un archivo por mes), que es lo que usa el Analista',
     'mapa_mundo.json': 'mapa, no son datos de mercado',
   };
-  control('inventario · cada archivo de public/data está anotado', readdirSync(path.join(raiz, 'public/data')).filter((a) => !a.startsWith('.') && !PUBLICOS_PENDIENTES[a]), []);
+  control('inventario · cada archivo de public/data, o lo usa el Analista, o está anotado', readdirSync(path.join(raiz, 'public/data')).filter((a) => !a.startsWith('.') && !PUBLICOS_QUE_USA.includes(a) && !PUBLICOS_PENDIENTES[a]), []);
 }
 
 // ------------------------------------------------------------------ márgenes del biodiésel y precio del gas oil por canal (27/11/2026)
@@ -694,7 +715,211 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const consigna = armarConsignaAnalista(ctx);
   const menus = opcionesDeMenu(ctx);
   control('regla · los sectores y las petroleras del menú son los de los datos, y la consigna los nombra a todos', [igual(menus.sector, S.sectores), menus.vendedora.filter((p) => !consigna.includes(p)), S.sectores.filter((x) => !consigna.includes(x)), menus.vendedora.length], [true, [], [], 10]);
-  control('regla · la consigna ya no manda a otra página por lo que el Analista ahora calcula', [/Cuánto gas oil se vendió por sector/.test(consigna.slice(consigna.indexOf('todavía no calcula'))), /cumplimiento del corte de cada petrolera/i.test(consigna.slice(consigna.indexOf('todavía no calcula'), consigna.indexOf('# Vocabulario')))], [false, false]);
+  control('regla · la consigna ya no manda a otra página por lo que el Analista ahora calcula', [consigna.includes('todavía no calcula'), /página Gas Oil, (Ventas|Importaciones)/.test(consigna)], [false, false]);
+}
+
+// ------------------------------------------------------------------ las bases que la página baja aparte (29/11/2026)
+// Importaciones por importador y país, ventas de combustibles por provincia, precio por provincia y bandera,
+// naftas y kerosene por canal, terminales, crack spread de refinación y cada estación (src/lib/analista/bases.js).
+{
+  const { importaciones: I, sesco: S, retail: R, productos: P, terminales: T } = publicas;
+  const G = crudo.gasoilPrecios;
+  const K = crudo.gasoilRanking;
+  const indice = crudo.analistaBases;
+  const menus = opcionesDeMenu(ctx);
+  const A25 = { desde: '2025-01', hasta: '2025-12' };
+  const SEP = { desde: '2026-09', hasta: '2026-09' };
+  const cerca = (a, b, tolerancia) => Math.abs(a - b) <= tolerancia;
+  const promedioDe = (porMes) => [...porMes.values()].reduce((s, a) => s + a[0] / a[1], 0) / porMes.size;
+  const sumarEn = (porMes, mes, precio, peso) => {
+    const a = porMes.get(mes) ?? porMes.set(mes, [0, 0]).get(mes);
+    a[0] += precio * peso;
+    a[1] += peso;
+  };
+
+  // ---- la lista chica de nombres (src/data/analista_bases.json) tiene que salir de estas mismas bases
+  const mesesDeEstaciones = readdirSync(path.join(raiz, 'public/data/gasoil_mes')).filter((a) => a.endsWith('.json')).map((a) => a.slice(0, -5)).sort();
+  const extremos = (D) => [D.meses[D.mes.reduce((x, y) => Math.min(x, y))], D.meses[D.mes.reduce((x, y) => Math.max(x, y))]];
+  control(
+    'inventario · la lista de nombres del Analista coincide con las bases de public/data (si falla: python3 scripts/analista_bases.py)',
+    [
+      [indice.importaciones.desde, indice.importaciones.hasta], indice.importaciones.importadores, indice.importaciones.paises, indice.importaciones.cammesa,
+      [indice.sesco.desde, indice.sesco.hasta], indice.sesco.provincias, indice.sesco.empresas, indice.sesco.sectores, indice.sesco.productos,
+      [indice.terminales.desde, indice.terminales.hasta], indice.terminales.empresas, indice.terminales.terminales, indice.terminales.productos,
+      [indice.estaciones.desde, indice.estaciones.hasta], Object.values(indice.estaciones.localidades).flat().length,
+    ],
+    [
+      extremos(I), I.importadores.map((x) => x.nombre), I.paises.map((x) => x.nombre), I.importadores[I.cammesa].nombre,
+      extremos(S), S.provincias, S.empresas, S.sectores, S.productos.map(({ id, nombre, unidad, desde, hasta }) => ({ id, nombre, unidad, desde, hasta })),
+      extremos(T), T.empresas, T.terminales, T.productos.map((x) => x.id),
+      [mesesDeEstaciones[0], mesesDeEstaciones.at(-1)], new Set(R.bocas.map((b) => `${b[3]}|${String(b[4]).toUpperCase().split(/\s+/).filter(Boolean).join(' ')}`)).size,
+    ]
+  );
+  control('inventario · la lista de nombres no lleva cifras: solo nombres, fechas y unidades', JSON.stringify(indice).match(/[:,[]-?\d+(\.\d+)?(?=[,\]}])/g) ?? [], []);
+  control('cobertura · todos los combustibles de las tablas SESCO se pueden pedir, y los que se suman existen', [S.productos.map((x) => x.id).filter((id) => !COMBUSTIBLES[id]), Object.values(COMBUSTIBLES).flatMap((c) => c.de ?? []).filter((id) => !S.valores[id])], [[], []]);
+  control('cobertura · cada precio del relevamiento por producto tiene su medida (el gas oil grado 2 y 3 van por canal, provincia y bandera)', P.columnas.filter((c) => c.startsWith('p') && !/_g[23]$/.test(c)).filter((c) => !METRICAS[`relevado_${c.slice(3)}_${c[1]}`]), []);
+  control('regla · las provincias del menú son las de las ventas de combustibles y las del relevamiento de precios', [menus.jurisdiccion.length, [...menus.jurisdiccion].sort(), menus.bandera.length], [24, G.provincias.filter((x) => x !== 'N/D').sort(), G.banderas.length]);
+  const gasoilJs = readFileSync(path.join(raiz, 'src/lib/gasoil.js'), 'utf8');
+  const delSitio = Object.fromEntries([...gasoilJs.match(/MESES_ANOMALOS_PRODUCTOS = \{([^}]+)\}/)[1].matchAll(/(\w+): \[([^\]]+)\]/g)].map((m) => [m[1], m[2].match(/\d{4}-\d{2}/g)]));
+  control('regla · los meses anómalos de las naftas son los mismos que en las páginas del sitio (src/lib/gasoil.js)', MESES_ANOMALOS_DE_NAFTAS, delSitio);
+
+  // ---- qué bases pide cada consulta (lo que la página tiene que bajar)
+  const basesDe = (q) => basesNecesarias(ajustarConsulta(q, ctx).consulta);
+  control(
+    'regla · cada pedido dice qué bases hay que bajar: el precio por canal ninguna, por bandera el cruce fino, y las estaciones un archivo por mes',
+    [basesDe({ metrica: 'ventas_cupo' }), basesDe({ metrica: 'precio_canal', agrupar: 'canal' }), basesDe({ metrica: 'precio_canal', agrupar: 'bandera' }), basesDe({ metrica: 'precio_canal', filtros: { jurisdiccion: ['SALTA'] } }), basesDe({ metrica: 'ventas_combustible' }), basesDe({ metrica: 'importacion_precio' }), basesDe({ metrica: 'relevado_ke_s' }), basesDe({ metrica: 'crack_refinacion_321' }), basesDe({ metrica: 'precio_terminal' }), basesDe({ metrica: 'precio_estacion', desde: '2026-08', hasta: '2026-09' })],
+    [[], [], ['retail'], ['retail'], ['sesco'], ['importaciones'], ['productos'], ['productos'], ['terminales'], ['retail', 'mes:2026-08', 'mes:2026-09']]
+  );
+  const sinBajar = ejecutarSinBases(ajustarConsulta({ metrica: 'importacion_toneladas' }, ctx).consulta, { ...ctx, bases: {} });
+  control('regla · si la base todavía no se bajó, el motor lo dice y no inventa un resultado', [sinBajar.ok, sinBajar.motivo], [false, 'Todavía no se bajaron los datos de ese pedido.']);
+
+  // ---- importaciones por importador y país
+  const mesI = (r) => I.meses[I.mes[r]];
+  const filasI = (pasa) => I.mes.map((_, r) => r).filter((r) => pasa(r));
+  const de2025 = filasI((r) => mesI(r).startsWith('2025') && r >= 0 && I.imp[r] !== I.cammesa);
+  const porImportador = new Map();
+  for (const r of de2025) porImportador.set(I.importadores[I.imp[r]].nombre, (porImportador.get(I.importadores[I.imp[r]].nombre) || 0) + I.ton[r]);
+  const rankingImp = correr({ tipo: 'ranking', metrica: 'importacion_toneladas', agrupar: 'importador', tope: 60, ...A25 }).r;
+  control('importaciones · 2025 por importador: lo mismo que sumar los despachos por fuera, sin CAMMESA', filasDe(rankingImp).map((f) => [f.celdas[1], r1(f.celdas[2])]), [...porImportador].sort((a, b) => b[1] - a[1]).map(([n, v]) => [n, r1(v)]));
+  control('regla · CAMMESA no entra salvo que el pedido la nombre, y la nota lo dice', [filasDe(rankingImp).some((f) => f.celdas[1] === 'CAMMESA'), rankingImp.notas.some((n) => n.includes('Sin las compras de CAMMESA')), correr({ tipo: 'total', metrica: 'importacion_toneladas', filtros: { importador: ['CAMMESA'] }, desde: '2022-01', hasta: '2022-12' }).r.cifra.valor > 0], [false, true, true]);
+  const eeuu = de2025.filter((r) => I.paises[I.ori[r]].nombre === 'Estados Unidos');
+  const sum = (filas, col) => filas.reduce((s, r) => s + I[col][r], 0);
+  const porOrigen = correr({ tipo: 'ranking', metricas: ['importacion_toneladas', 'importacion_precio', 'importacion_precio_fob'], agrupar: 'origen', tope: 60, ...A25 }).r;
+  control('importaciones · precio CIF y FOB de lo que vino de Estados Unidos en 2025 = valor sobre toneladas, por fuera', porOrigen.filas.find((f) => f.celdas[1] === 'Estados Unidos').celdas.slice(2).map(r2), [r2(sum(eeuu, 'ton')), r2(sum(eeuu, 'cif') / sum(eeuu, 'ton')), r2(sum(eeuu, 'fob') / sum(eeuu, 'ton'))]);
+  control('dato · 2025: 847.227 toneladas importadas sin CAMMESA, 556.754 de Estados Unidos a 743,95 dólares CIF', [r0(sum(de2025, 'ton')), r0(sum(eeuu, 'ton')), r2(sum(eeuu, 'cif') / sum(eeuu, 'ton'))], [847227, 556754, 743.95]);
+  // empalma con la medida que ya estaba (gas oil importado, de gasoil_ranking.json)
+  const yaEstaba = correr({ tipo: 'total', metrica: 'gasoil_importado', desde: '2018-01', hasta: '2018-12' }).r.cifra.valor;
+  control('importaciones · el total de 2018 por despachos es el mismo que el de la medida gas oil importado (1.702.397 t)', [cerca(correr({ tipo: 'total', metrica: 'importacion_toneladas', desde: '2018-01', hasta: '2018-12' }).r.cifra.valor, yaEstaba, 1), r0(yaEstaba)], [true, 1702397]);
+
+  // ---- ventas de combustibles por provincia, empresa y sector (tablas SESCO)
+  const sumaSesco = (ids, pasa) => {
+    let total = 0;
+    for (const id of ids) S.valores[id].i.forEach((r, k) => {
+      if (pasa(S.meses[S.mes[r]], S.provincias[S.prov[r]], S.empresas[S.emp[r]], S.sectores[S.sec[r]])) total += S.valores[id].v[k];
+    });
+    return total;
+  };
+  const cordoba = correr({ tipo: 'total', metrica: 'ventas_combustible', combustibles: ['nafta2', 'jet', 'fueloil'], filtros: { jurisdiccion: ['CORDOBA'] }, ...A25 });
+  control('combustibles · nafta súper, aerokerosene y fuel oil vendidos en Córdoba en 2025: lo mismo que por fuera, cada uno en su unidad', cordoba.r.filas.map((f) => [f.celdas[0], r1(f.celdas[1])]), [['Nafta súper (grado 2) (m³)', 'nafta2'], ['Aerokerosene (jet) (m³)', 'jet'], ['Fuel oil (t)', 'fueloil']].map(([n, id]) => [n, r1(sumaSesco([id], (f, p) => f.startsWith('2025') && p === 'CORDOBA'))]));
+  const ypfSantaFe = correr({ tipo: 'ranking', metrica: 'ventas_combustible', combustibles: ['gasoil'], agrupar: 'sector', filtros: { jurisdiccion: ['SANTA FE'], comercializadora: ['YPF S.A.'] }, ...A25 }).r;
+  control('combustibles · el gas oil de YPF en Santa Fe por sector, 2025: tres filtros a la vez, igual que por fuera', [r0(celda(ypfSantaFe, 'Agro', 2)), r0(celda(ypfSantaFe, 'Total', 2))], [r0(sumaSesco(['go2', 'go3'], (f, p, e, s) => f.startsWith('2025') && p === 'SANTA FE' && e === 'YPF S.A.' && s === 'Agro')), r0(sumaSesco(['go2', 'go3'], (f, p, e) => f.startsWith('2025') && p === 'SANTA FE' && e === 'YPF S.A.'))]);
+  const porProvincia = correr({ tipo: 'ranking', metrica: 'ventas_combustible', combustibles: ['gasoil'], agrupar: 'jurisdiccion', tope: 60, ...A25 }).r;
+  control('dato · 2025: 14.193.610 m³ de gas oil; Buenos Aires 4.716.877, Córdoba 1.637.005 y Santa Fe 1.545.864', [r0(celda(porProvincia, 'Total', 2)), ...filasDe(porProvincia).slice(0, 3).map((f) => [f.celdas[1], r0(f.celdas[2])])], [14193610, ['Buenos Aires', 4716877], ['Córdoba', 1637005], ['Santa Fe', 1545864]]);
+  // empalma con la medida que ya estaba (ventas de gas oil, de go_sectores.json)
+  const yaEstabaGo = correr({ tipo: 'total', metrica: 'gasoil_ventas', ...U12 }).r.cifra.valor;
+  control('combustibles · el gas oil de los últimos 12 meses es el mismo que el de la medida ventas de gas oil', cerca(correr({ tipo: 'total', metrica: 'ventas_combustible', combustibles: ['gasoil'], ...U12 }).r.cifra.valor, yaEstabaGo, 2), true);
+  control('regla · sin decir el combustible va el gas oil, y el título nombra el combustible', [ajustarConsulta({ metrica: 'ventas_combustible' }, ctx).consulta.combustibles, porProvincia.titulo], [['gasoil'], 'Ventas de gas oil (grados 2 y 3) por provincia']);
+
+  // ---- precio del gas oil por provincia y por bandera (el cruce fino del relevamiento)
+  const jujuy = new Map();
+  const todas = new Map();
+  for (let i = 0; i < R.mes.length; i++) {
+    if (G.meses[R.mes[i]] !== '2026-09' || !R.s2[i] || !R.w2[i]) continue;
+    sumarEn(todas, '2026-09', R.s2[i] / 100, R.w2[i]);
+    if (G.provincias[R.prov[i]] === 'JUJUY') sumarEn(jujuy, '2026-09', R.s2[i] / 100, R.w2[i]);
+  }
+  const surtidor = correr({ tipo: 'ranking', metrica: 'precio_canal_surtidor', agrupar: 'jurisdiccion', tope: 60, ...SEP }).r;
+  control('provincias · precio en el surtidor de septiembre de 2026 en Jujuy y en el país: igual que por fuera', [r2(celda(surtidor, 'Jujuy', 2)), r2(celda(surtidor, 'Todas juntas', 2))], [r2(promedioDe(jujuy)), r2(promedioDe(todas))]);
+  control('dato · septiembre de 2026: gas oil grado 2 en el surtidor a 2.499,92 en Jujuy (la más cara) y 2.363,33 en el país', [filasDe(surtidor)[0].celdas[1], r2(celda(surtidor, 'Jujuy', 2)), r2(celda(surtidor, 'Todas juntas', 2)), surtidor.titulo], ['Jujuy', 2499.92, 2363.33, 'Precio del gas oil en el surtidor (grado 2) por provincia']);
+  let ypfCordoba = 0;
+  for (let i = 0; i < R.mes.length; i++) if (G.meses[R.mes[i]].startsWith('2025') && G.provincias[R.prov[i]] === 'CORDOBA' && G.banderas[R.band[i]] === 'YPF') ypfCordoba += R.w2[i] + R.w3[i];
+  control('provincias · el gas oil que vendió la bandera YPF en Córdoba en 2025 (dos filtros del cruce fino), igual que por fuera', correr({ tipo: 'total', metrica: 'gasoil_relevado', filtros: { jurisdiccion: ['CORDOBA'], bandera: ['YPF'] }, ...A25 }).r.cifra.valor, ypfCordoba);
+  // el mismo precio, con el cruce que viaja con la página y con el fino (todas las provincias tildadas): tienen que coincidir
+  const conLoQueViaja = correr({ tipo: 'ranking', metrica: 'precio_canal', agrupar: 'canal', filtros: { distribucion: ['Mayorista'] }, tope: 60, ...A25 }).r;
+  const conElFino = correr({ tipo: 'ranking', metrica: 'precio_canal', agrupar: 'canal', filtros: { distribucion: ['Mayorista'], jurisdiccion: menus.jurisdiccion }, tope: 60, ...A25 }).r;
+  control('provincias · el precio por canal da lo mismo con el cruce que viaja con la página y con el cruce fino (menos de 0,1% de diferencia)', [filasDe(conLoQueViaja).length > 5, filasDe(conLoQueViaja).filter((f) => !cerca(celda(conElFino, f.celdas[1], 2) / f.celdas[2], 1, 0.001)).map((f) => f.celdas[1])], [true, []]);
+
+  // ---- naftas, kerosene y gas oil grado 1 por canal
+  const kerosene = new Map();
+  for (let i = 0; i < P.mes.length; i++) if (P.meses[P.mes[i]].startsWith('2014') && P.ps_ke[i] && P.ws_ke[i]) sumarEn(kerosene, P.meses[P.mes[i]], P.ps_ke[i], P.ws_ke[i]);
+  control('relevamiento · kerosene en el surtidor en 2014: promedio de los doce meses, cada uno ponderado por volumen, igual que por fuera', r2(correr({ tipo: 'total', metrica: 'relevado_ke_s', desde: '2014-01', hasta: '2014-12' }).r.cifra.valor), r2(promedioDe(kerosene)));
+  const g1 = ajustarConsulta({ tipo: 'total', metrica: 'relevado_g1_s' }, ctx);
+  control('regla · el gas oil grado 1 se informó hasta 2013: el pedido sin fecha va a los últimos doce meses que hay, y se avisa', [g1.consulta.desde, g1.consulta.hasta], ['2013-01', '2013-12']);
+  control('regla · marzo de 2026 no tiene precio de nafta súper sin impuestos (mes anómalo del sitio) y sí de nafta premium', correr({ tipo: 'evolucion', tiempo: 'mes', metricas: ['relevado_ns_n', 'relevado_np_n'], desde: '2026-02', hasta: '2026-04' }).r.filas.map((f) => [f.celdas[0], f.celdas[1] === null, f.celdas[2] === null]), [['feb 2026', false, false], ['mar 2026', true, false], ['abr 2026', false, false]]);
+
+  // ---- precios en planta, por terminal
+  const ushuaia = new Map();
+  let despachado = 0;
+  const deGasoil = new Set(T.productos.map((x, i) => (['g', 'g2', 'g3'].includes(x.id) ? i : -1)));
+  for (let i = 0; i < T.mes.length; i++) {
+    const mes = T.meses[T.mes[i]];
+    if (!mes.startsWith('2025') || !deGasoil.has(T.prod[i]) || T.terminales[T.ter[i]] !== 'USHUAIA' || !T.v[i]) continue;
+    despachado += T.v[i];
+    if (T.p[i] && !T.meses_excluidos.includes(mes)) sumarEn(ushuaia, mes, T.p[i], T.v[i]);
+  }
+  const terminales = correr({ tipo: 'ranking', metricas: ['precio_terminal', 'volumen_terminal'], agrupar: 'terminal', tope: 60, ...A25 }).r;
+  control('terminales · precio y volumen del gas oil en planta en Ushuaia, 2025: igual que por fuera', terminales.filas.find((f) => f.celdas[1] === 'Ushuaia').celdas.slice(2).map(r2), [r2(promedioDe(ushuaia)), r2(despachado)]);
+  control('dato · 2025: gas oil en planta a 859,98 pesos por litro en el promedio del país; 4.134.560 m³ despachados', [r2(terminales.filas.at(-1).celdas[2]), r0(terminales.filas.at(-1).celdas[3]), terminales.titulo], [859.98, 4134560, 'Precio del gas oil en planta y gas oil despachado en planta por terminal']);
+
+  // ---- crack spread de refinación: la cuenta de la pestaña Gas oil de Márgenes, hecha acá de nuevo
+  const crackPorFuera = (mes, a, b) => {
+    const x = [0, 0, 0, 0];
+    for (const [col, k] of [['n_g2', 0], ['n_g3', 0], ['n_ns', 2], ['n_np', 2]]) {
+      for (let i = 0; i < P.mes.length; i++) {
+        if (P.meses[P.mes[i]] !== mes || P.cd[i] !== 1 || !P[`p${col}`][i] || !P[`w${col}`][i]) continue;
+        x[k] += P[`p${col}`][i] * P[`w${col}`][i];
+        x[k + 1] += P[`w${col}`][i];
+      }
+    }
+    const tc = new Map(K.tc).get(mes);
+    const mezcla = crudo.corte.mensual.find((m) => m.fecha === mes).real;
+    const bio = crudo.evidencia.precio_biodiesel.find((m) => m.fecha === mes).mediana;
+    const fosil = (x[0] / x[1] - mezcla * ((bio * crudo.corte.densidad_bio) / 1000)) / (1 - mezcla);
+    const serie = (id) => new Map(K.productos.find((p) => p.id === id).serie).get(mes);
+    const crudoBbl = (0.5 * serie('escalante') + 0.5 * serie('canadon_seco')) / 6.2898;
+    const bbl = (pesos) => ((pesos / tc) * 1000) / 6.2898;
+    const crack = (a * bbl(x[2] / x[3]) + b * bbl(fosil) - (a + b) * crudoBbl) / (a + b);
+    return [crack, (crack / crudoBbl) * 100];
+  };
+  const ENE = { desde: '2026-01', hasta: '2026-01' };
+  const cracks = correr({ tipo: 'total', metricas: ['crack_refinacion_321', 'crack_refinacion_321_pct', 'crack_refinacion_211', 'crack_refinacion_532'], ...ENE }).r;
+  control('refinación · crack spread de enero de 2026 con las tres relaciones, igual que la fórmula de la página hecha por fuera', cracks.filas.map((f) => r2(f.celdas[1])), [r2(crackPorFuera('2026-01', 2, 1)[0]), r2(crackPorFuera('2026-01', 2, 1)[1]), r2(crackPorFuera('2026-01', 1, 1)[0]), r2(crackPorFuera('2026-01', 3, 2)[0])]);
+  control('dato · enero de 2026: crack spread 3:2:1 de 53,06 dólares por barril (89,46% del crudo)', cracks.filas.slice(0, 2).map((f) => r2(f.celdas[1])), [53.06, 89.46]);
+  const crack2025 = correr({ tipo: 'evolucion', tiempo: 'mes', metrica: 'crack_refinacion_321', ...A25 }).r;
+  control('regla · el crack spread saltea los meses con precios anómalos de las naftas (abril, junio y septiembre de 2025) y lo dice', [crack2025.filas.filter((f) => f.celdas[1] === null).map((f) => f.celdas[0]), crack2025.notas.some((n) => n.startsWith('Sin 2025-04, 2025-06, 2025-09'))], [['abr 2025', 'jun 2025', 'sep 2025'], true]);
+
+  // ---- cada estación
+  const M = leerPublico('gasoil_mes/2026-09.json');
+  const bocas = new Map(R.bocas.map((b) => [b[0], b]));
+  const precios = M.s2.map((p, i) => (p && M.w2[i] ? p / 100 : null)).filter((p) => p !== null).sort((a, b) => a - b);
+  const mediana = (precios[Math.floor((precios.length - 1) / 2)] + precios[Math.ceil((precios.length - 1) / 2)]) / 2;
+  const deCordoba = new Map();
+  let malCargados = 0;
+  let vendidoPorYpf = 0;
+  for (let i = 0; i < M.boca.length; i++) {
+    const boca = bocas.get(M.boca[i]);
+    if (!boca) continue;
+    if (M.cd[i] === 0 && G.banderas[M.band[i]] === 'YPF') vendidoPorYpf += M.w2[i] + M.w3[i];
+    if (G.provincias[boca[3]] !== 'CORDOBA' || !M.s2[i] || !M.w2[i]) continue;
+    if (M.s2[i] / 100 < mediana / 2 || M.s2[i] / 100 > mediana * 2) malCargados += 1;
+    else sumarEn(deCordoba, M.boca[i], M.s2[i] / 100, M.w2[i]);
+  }
+  const masCaras = [...deCordoba].map(([nro, a]) => [nro, a[0] / a[1]]).sort((a, b) => b[1] - a[1]);
+  const estaciones = correr({ tipo: 'ranking', metrica: 'precio_estacion', filtros: { jurisdiccion: ['CORDOBA'] }, tope: 5, ...SEP });
+  control('estaciones · las cinco más caras de Córdoba en septiembre de 2026: los mismos precios que por fuera', filasDe(estaciones.r).map((f) => r2(f.celdas[2])), masCaras.slice(0, 5).map(([, p]) => r2(p)));
+  control('estaciones · el nombre de cada una trae bandera, dirección, localidad y quién la opera', [filasDe(estaciones.r)[0].celdas[1], estaciones.r.titulo], [[G.banderas[bocas.get(masCaras[0][0])[2]], `${bocas.get(masCaras[0][0])[5]}, Quilino`, R.operadores[bocas.get(masCaras[0][0])[1]]].join(' · '), 'Precio del gas oil grado 2 en las estaciones por estación']);
+  control('regla · los precios mal cargados (menos de la mitad o más del doble de la mediana del mes) quedan afuera y la nota dice cuántos', [malCargados > 0, estaciones.r.notas.some((n) => n.startsWith(`No entran ${malCargados} precios que parecen mal cargados`)), filasDe(correr({ tipo: 'ranking', metrica: 'precio_estacion', orden: 'menor', tope: 3, ...SEP }).r).every((f) => f.celdas[2] > mediana / 2)], [true, true, true]);
+  control('estaciones · el gas oil que vendieron al público las estaciones de bandera YPF en septiembre de 2026, igual que por fuera', celda(correr({ tipo: 'ranking', metrica: 'volumen_estacion', agrupar: 'bandera', tope: 60, ...SEP }).r, 'YPF', 2), vendidoPorYpf);
+  const sinFecha = desdeModelo({ entendido: 'si', motivo: '', tipos: ['ranking'], metricas: ['precio_estacion'], agrupar: 'estacion', tiempo: 'ninguno', sujeto: 'poblacion:ROSARIO+bandera:YPF', petrolera: 'ninguno', periodo: '', periodo_inicial: '', orden: 'menor', ordenar_por: 'ninguno', tope: 10, productos: [], producto_base: 'ninguno', equivalencia: 'ninguno', unidad: 'ninguno', combustibles: [], aclaracion: '' }, ctx);
+  control('IA · "las diez estaciones más baratas de Rosario, de YPF": sin fecha va el último mes, con la localidad y la bandera como filtros', [sinFecha.consulta.desde, sinFecha.consulta.hasta, sinFecha.consulta.filtros, sinFecha.avisos], [ctx.indice.estaciones.hasta, ctx.indice.estaciones.hasta, { poblacion: ['ROSARIO'], bandera: ['YPF'] }, ['El pedido no decía el período: se toma el último mes con datos.']]);
+  const largo = ajustarConsulta({ tipo: 'ranking', metrica: 'precio_estacion', desde: '2020-01', hasta: '2026-09' }, ctx);
+  control('regla · las estaciones una por una: hasta 24 meses por pedido, y se avisa', [largo.consulta.desde, largo.consulta.hasta, largo.avisos.some((a) => a.includes('hasta 24 meses'))], ['2024-10', '2026-09', true]);
+
+  // ---- lo que devuelve la IA: los nombres generales se llevan al grupo de datos de la medida
+  const deLaIA = (extra) => desdeModelo({ entendido: 'si', motivo: '', tipos: ['ranking'], metricas: ['ventas_cupo'], agrupar: 'ninguno', tiempo: 'ninguno', sujeto: 'total', petrolera: 'ninguno', periodo: 'anio:2025', periodo_inicial: '', orden: 'mayor', ordenar_por: 'ninguno', tope: null, productos: [], producto_base: 'ninguno', equivalencia: 'ninguno', unidad: 'ninguno', combustibles: [], aclaracion: '', ...extra }, ctx);
+  const a = deLaIA({ metricas: ['ventas_combustible'], agrupar: 'provincia', sujeto: 'provincia:CORDOBA+empresa:YPF S.A.+sector:Agro', combustibles: ['nafta2'] });
+  control('IA · en las ventas de combustibles, "provincia" y "empresa" son la provincia de la venta y la empresa que vende', [a.consulta.agrupar, a.consulta.filtros, a.consulta.combustibles, a.avisos], ['jurisdiccion', { jurisdiccion: ['CORDOBA'], comercializadora: ['YPF S.A.'], sector: ['Agro'] }, ['nafta2'], []]);
+  const b = deLaIA({ metricas: ['precio_canal_surtidor'], agrupar: 'bandera', petrolera: 'YPF S.A.+SHELL', sujeto: 'provincia:MENDOZA' });
+  control('IA · en los precios, la petrolera del pedido es la bandera ("YPF S.A." es la bandera YPF)', [b.consulta.agrupar, b.consulta.filtros], ['bandera', { jurisdiccion: ['MENDOZA'], bandera: ['SHELL', 'YPF'] }]);
+  const c = deLaIA({ metricas: ['importacion_toneladas', 'importacion_precio'], agrupar: 'pais', petrolera: 'YPF S.A.', sujeto: 'pais:Estados Unidos+origen:India' });
+  control('IA · en las importaciones, la petrolera es el importador y "país" es el país de origen', [c.consulta.agrupar, c.consulta.filtros], ['origen', { importador: ['YPF S.A.'], origen: ['Estados Unidos', 'India'] }]);
+  const d = deLaIA({ metricas: ['ventas_combustible'], sujeto: 'jurisdiccion:MARTE+bandera:YPF', combustibles: ['gasoil'] });
+  control('IA · una provincia que no existe o un filtro que no es de esas medidas: no se aplica y se avisa', [d.consulta.filtros, d.avisos.length, d.avisos[0].startsWith('No encuentro «MARTE»'), d.avisos[1].includes('no es un filtro de')], [{}, 2, true, true]);
+  const e = deLaIA({ metricas: ['gasoil_ventas'], agrupar: 'sector', sujeto: 'sector:Agro', petrolera: 'YPF S.A.' });
+  control('IA · las ventas de gas oil por sector y petrolera siguen como estaban', [e.consulta.agrupar, e.consulta.filtros], ['sector', { sector: ['Agro'], vendedora: ['YPF S.A.'] }]);
+  control('regla · los nombres de las provincias salen con tilde', ['CORDOBA', 'TUCUMAN', 'ENTRE RIOS', 'CIUDAD AUTONOMA DE BUENOS AIRES', 'SANTA FE'].map((x) => etiquetaGrupo('jurisdiccion', x, ctx)), ['Córdoba', 'Tucumán', 'Entre Ríos', 'Ciudad de Buenos Aires', 'Santa Fe']);
+  const consigna = armarConsignaAnalista(ctx);
+  control('regla · la consigna nombra las provincias, las banderas, los importadores, los países, las terminales y todos los combustibles', [...menus.jurisdiccion, ...menus.bandera, ...menus.importador, ...menus.origen, ...menus.terminal, ...menus.despachante, ...indice.sesco.principales, ...Object.keys(COMBUSTIBLES).map((k) => `${k} (`)].filter((x) => !consigna.includes(x)), []);
 }
 
 console.log(fallas ? `\n${fallas} control(es) fallaron` : '\nTodos los controles pasaron');

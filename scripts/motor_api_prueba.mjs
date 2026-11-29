@@ -64,7 +64,8 @@ const MAXIMOS = Object.fromEntries(Object.entries(JSON.parse(readFileSync('verce
 
 const PRUEBAS = [
   { herramienta: 'analista', nombre: 'Analista', archivo: 'api/analista.js', primera: true, cuerpo: { pedido: 'Ranking de ventas al cupo por empresa en 2024' } },
-  { herramienta: 'analista', nombre: 'Analista', archivo: 'api/analista.js', primera: false, cuerpo: { pedido: 'Evolución mensual del precio del biodiésel durante 2025' } },
+  // un pedido de una base que no viaja con la función: la tiene que traducir con la lista de nombres sola
+  { herramienta: 'analista', nombre: 'Analista', archivo: 'api/analista.js', primera: false, cuerpo: { pedido: 'De qué países vino el gas oil importado en 2025 y a qué precio' } },
   { herramienta: 'poligrafo', nombre: 'Polígrafo', archivo: 'api/poligrafo.js', primera: true, cuerpo: { enunciado: 'En 2025 las integradas vendieron menos del 10% del cupo.' } },
   { herramienta: 'poligrafo', nombre: 'Polígrafo', archivo: 'api/poligrafo.js', primera: false, cuerpo: { enunciado: 'En 2024 el precio del biodiésel fue siempre más alto que el del gas oil.' } },
 ];
@@ -138,6 +139,8 @@ for (const p of PRUEBAS) {
   control(`tardó ${r.segundos.toFixed(0)} segundos (el máximo en Vercel es ${maximo})`, r.segundos < maximo * 0.8);
   if (p.herramienta === 'analista') {
     control(`armó la consulta: ${c.ok ? `${c.consulta?.tipos?.join('+')} de ${c.consulta?.metricas?.join('+')}` : `no se puede responder (${c.aclaracion ?? 's/d'})`}`, c.ok === true);
+    if (c.ok) console.log(`             ${JSON.stringify(c.consulta)}`);
+    for (const aviso of c.avisos ?? []) console.log(`             aviso: ${aviso}`);
   } else {
     const n = c.analisis?.afirmaciones?.length ?? 0;
     control(`encontró ${n} ${n === 1 ? 'afirmación' : 'afirmaciones'}${c.vueltas > 1 ? ' (dio dos vueltas para sumar un texto)' : ''}${c.textos?.length ? ` · textos a pedido: ${c.textos.join(', ')}` : ''}`, n > 0);
