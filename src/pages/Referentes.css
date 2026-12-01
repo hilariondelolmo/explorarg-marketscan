@@ -1,0 +1,576 @@
+/* «Referentes de la industria»: los resultados de la consulta, con nombres.
+   La cabecera usa el azul noche y el amarillo de los videos de la serie; en la página manda la gente, no los gráficos. */
+.ref {
+  --ref-noche: #0b1a33;
+  --ref-amarillo: #ffd60a;
+  --ref-biodiesel: #2f7d4f;
+  --ref-bioetanol: #b45309;
+}
+.ref .ref-hero {
+  background: var(--ref-noche);
+  color: #fff;
+  border-radius: 16px;
+  padding: 2rem 2.2rem 1.8rem;
+  border-top: 6px solid var(--ref-amarillo);
+}
+.ref .ref-kicker {
+  color: var(--ref-amarillo);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+.ref .ref-hero h1 {
+  color: #fff;
+  font-size: clamp(1.9rem, 4.2vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  margin-bottom: 0.7rem;
+}
+.ref .ref-bajada {
+  color: #c9d3e6;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  max-width: 62ch;
+}
+.ref .ref-cifras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2rem 2.6rem;
+  margin: 1.6rem 0 1rem;
+}
+.ref .ref-cifras div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.ref .ref-cifras strong {
+  font-size: clamp(2.6rem, 6vw, 4.2rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  color: var(--ref-amarillo);
+  font-variant-numeric: tabular-nums;
+}
+.ref .ref-cifras .callo strong {
+  color: #fff;
+}
+.ref .ref-cifras .falta strong {
+  color: #7f8ba3;
+}
+.ref .ref-cifras span {
+  color: #c9d3e6;
+  max-width: 13ch;
+  line-height: 1.2;
+}
+.ref .ref-tira {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  background: #25334f;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.ref .ref-tira i.si {
+  background: var(--ref-amarillo);
+}
+.ref .ref-tira i.callo {
+  background: #fff;
+}
+.ref .ref-cartel {
+  display: inline-block;
+  margin-top: 1.1rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px dashed #5b6a88;
+  border-radius: 6px;
+  color: #c9d3e6;
+  font-size: 0.88rem;
+}
+/* mientras no hay un mínimo de respuestas */
+.ref .ref-hero.espera {
+  padding: 3.2rem 2.2rem;
+  margin-bottom: 3rem;
+}
+.ref .ref-procesando {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-size: clamp(1.5rem, 3.4vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ref-amarillo);
+  margin: 1.2rem 0 0.9rem;
+}
+.ref .ref-procesando i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ref-amarillo);
+  animation: ref-late 1.4s ease-in-out infinite;
+}
+@keyframes ref-late {
+  50% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ref .ref-procesando i {
+    animation: none;
+  }
+}
+
+.ref .ref-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  margin: 1.1rem 0 0;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+.ref .ref-leyenda small {
+  color: var(--ink-muted);
+  margin-left: 0.6rem;
+}
+.ref .ref-punto {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-left: 0.5rem;
+}
+.ref .ref-punto.biodiesel,
+.ref .ref-cara.biodiesel {
+  background: var(--ref-biodiesel);
+}
+.ref .ref-punto.bioetanol,
+.ref .ref-cara.bioetanol {
+  background: var(--ref-bioetanol);
+}
+
+.ref .ref-seccion {
+  padding: 2.2rem 0 0;
+}
+.ref .ref-seccion h2 {
+  display: flex;
+  gap: 0.8rem;
+  align-items: baseline;
+  font-size: 1.35rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  margin-bottom: 0.4rem;
+}
+.ref .ref-seccion h2 b {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--ref-noche);
+  color: var(--ref-amarillo);
+  font-size: 1.05rem;
+  transform: translateY(-0.1rem);
+}
+.ref .ref-nota {
+  color: var(--ink-muted);
+  margin-bottom: 0.9rem;
+}
+.ref .ref-vacio {
+  color: var(--ink-muted);
+}
+
+/* las personas */
+.ref .ref-cara {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.ref .ref-caras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ref .ref-caras.con-nombre {
+  gap: 0.45rem;
+}
+.ref .ref-persona {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 3px 0.75rem 3px 3px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 0.92rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.ref .ref-persona .ref-cara {
+  box-shadow: none;
+}
+.ref .ref-caras.apagado .ref-persona {
+  color: var(--ink-muted);
+  border-style: dashed;
+}
+.ref .ref-caras.apagado .ref-cara {
+  opacity: 0.45;
+}
+
+/* pregunta 1: los dos bandos */
+.ref .ref-duelo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 0.9rem;
+}
+.ref .ref-panel {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 1.2rem 1.3rem 1.3rem;
+  background: var(--bg-3);
+}
+.ref .ref-panel.fuerte {
+  border: 2px solid var(--ref-noche);
+}
+.ref .ref-panel-cab {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.ref .ref-panel-cab strong {
+  font-size: 3.4rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.ref .ref-panel-cab h3 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.ref .ref-panel-cab small {
+  color: var(--ink-muted);
+}
+
+/* los cambios, del más pedido al menos pedido */
+.ref .ref-ranking {
+  display: grid;
+  gap: 1.1rem;
+}
+.ref .ref-fila {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+.ref .ref-fila > strong {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ref .ref-fila p {
+  line-height: 1.35;
+  margin-bottom: 0.35rem;
+  max-width: 90ch;
+}
+.ref .ref-pista {
+  display: block;
+  height: 8px;
+  background: var(--bg-4);
+  border-radius: 0 4px 4px 0;
+  margin-bottom: 0.5rem;
+  max-width: 720px;
+}
+.ref .ref-pista i {
+  display: block;
+  height: 100%;
+  background: var(--ref-noche);
+  border-radius: 0 4px 4px 0;
+}
+
+/* motivos */
+.ref .ref-motivos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
+}
+.ref .ref-motivo,
+.ref .ref-cuadrante {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 1.1rem 1.2rem;
+}
+.ref .ref-motivo h3,
+.ref .ref-cuadrante h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.25;
+  margin-bottom: 0.6rem;
+}
+.ref .ref-motivo h3 b,
+.ref .ref-cuadrante h3 b {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.ref .ref-motivo ul {
+  margin: 0.8rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+.ref .ref-motivo li {
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--rule-soft);
+}
+.ref .ref-motivo li b {
+  display: inline-block;
+  min-width: 1.4rem;
+}
+
+/* pregunta 2: cuatro cuadrantes */
+.ref .ref-matriz {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 0.9rem;
+}
+.ref .ref-cuadrante p {
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+  margin: -0.3rem 0 0.8rem;
+}
+.ref .ref-cuadrante.distinto {
+  border: 2px solid var(--ref-noche);
+  background: var(--bg-3);
+}
+
+/* respuesta por respuesta */
+.ref .ref-detalle {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 0.5rem 1rem;
+  align-items: start;
+}
+.ref .ref-detalle details {
+  border: 1px solid var(--rule-soft);
+  border-radius: 10px;
+}
+.ref .ref-detalle details[open] {
+  grid-column: 1 / -1;
+  border-color: var(--ref-noche);
+}
+.ref .ref-detalle summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.8rem 0.45rem 0.5rem;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+}
+.ref .ref-detalle summary::-webkit-details-marker {
+  display: none;
+}
+.ref .ref-detalle summary .ref-cara {
+  box-shadow: none;
+}
+.ref .ref-detalle summary em {
+  margin-left: auto;
+  color: var(--ink-muted);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 0.86rem;
+}
+.ref .ref-ficha {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 1rem 1rem;
+  border-top: 1px solid var(--rule-soft);
+  margin: 0;
+}
+.ref .ref-ficha dt {
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+.ref .ref-ficha dd {
+  margin: 0;
+  line-height: 1.45;
+}
+.ref .ref-ficha ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.ref .ref-ficha q {
+  display: block;
+  quotes: '«' '»';
+  border-left: 3px solid var(--ref-amarillo);
+  padding-left: 0.7rem;
+  white-space: pre-wrap;
+}
+.ref .ref-pie {
+  padding: 2rem 0 3rem;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+}
+@media (max-width: 760px) {
+  .ref .ref-hero {
+    padding: 1.5rem 1.2rem;
+  }
+  .ref .ref-duelo,
+  .ref .ref-matriz {
+    grid-template-columns: 1fr;
+  }
+  .ref .ref-ficha {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+  .ref .ref-ficha dd {
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* los referentes agrupados: una pelotita por biocombustible, que al tocarla despliega los nombres */
+.ref .ref-pelotas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 1.4rem;
+}
+.ref .ref-pelota {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+.ref .ref-grupos.grande .ref-pelota {
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.ref .ref-pelota i {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.ref .ref-pelota.biodiesel i {
+  background: var(--ref-biodiesel);
+}
+.ref .ref-pelota.bioetanol i {
+  background: var(--ref-bioetanol);
+}
+.ref .ref-pelota:hover i {
+  transform: scale(1.06);
+}
+.ref .ref-pelota.abierta i {
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--ref-noche);
+}
+.ref .ref-pelota.abierta span {
+  color: var(--ink);
+  font-weight: 700;
+}
+.ref .ref-pelota:focus-visible {
+  outline: 2px solid var(--ref-noche);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.ref .ref-grupos.apagado .ref-pelota i {
+  opacity: 0.5;
+}
+.ref .ref-nombres {
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0.6rem 0.9rem;
+  columns: 190px;
+  column-gap: 1.4rem;
+  border-left: 4px solid var(--ref-biodiesel);
+  background: var(--bg);
+  border-radius: 0 8px 8px 0;
+  line-height: 1.7;
+  max-width: 720px;
+}
+.ref .ref-nombres.bioetanol {
+  border-left-color: var(--ref-bioetanol);
+}
+.ref .ref-nombres li {
+  break-inside: avoid;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ref .ref-pelota i {
+    transition: none;
+  }
+}
+
+/* el video del ejercicio, dentro de la cabecera */
+.ref .ref-hero.con-video {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(200px, 22vw, 270px);
+  column-gap: 2.2rem;
+  align-items: start;
+}
+.ref .ref-hero.con-video > * {
+  grid-column: 1;
+}
+.ref .ref-hero.con-video > .ref-video {
+  grid-column: 2;
+  grid-row: 1 / span 8;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  border: 0;
+  border-radius: 12px;
+  background: #000;
+}
+@media (max-width: 760px) {
+  .ref .ref-hero.con-video {
+    display: block;
+  }
+  .ref .ref-hero.con-video > .ref-video {
+    display: block;
+    max-width: 260px;
+    margin: 0 auto 1.4rem;
+  }
+}
+
+/* quien no entró: la caja de ingreso del Agente, debajo de la cabecera */
+.ref .ref-hero.espera:has(+ .ref-ingreso) {
+  margin-bottom: 1.4rem;
+}
+.ref .ref-ingreso {
+  max-width: 460px;
+  margin-bottom: 3rem;
+}

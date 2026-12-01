@@ -1,0 +1,431 @@
+/* La consulta «El ejercicio» (/ejercicio/<clave>) */
+.cons h1 {
+  font-size: 1.45rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+.cons .cons-nombre {
+  font-weight: 650;
+  margin-bottom: 0.35rem;
+}
+.cons .cons-intro {
+  color: var(--ink-2);
+  text-align: justify;
+  margin-bottom: 0.55rem;
+}
+.cons .cons-intro.ultimo,
+.cons .cons-intro:only-of-type {
+  margin-bottom: 1.4rem;
+}
+.cons .cons-cuerpo {
+  display: grid;
+  grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+  padding-bottom: 2rem;
+}
+.cons .cons-video {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  background: #0b1a33;
+  border-radius: 10px;
+  position: sticky;
+  top: calc(var(--nav-h) + 16px);
+}
+.cons .cons-quien {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.9rem 1.1rem;
+  border-left: 4px solid var(--accent-exp);
+  background: var(--bg-3);
+  border-radius: 0 8px 8px 0;
+  margin-bottom: 1.4rem;
+}
+.cons .cons-quien span {
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+.cons .cons-quien strong {
+  font-size: 1.7rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.cons .cons-bloque {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1.4rem;
+  min-width: 0;
+}
+.cons .cons-bloque legend,
+.cons .cons-rotulo {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.6rem;
+  padding: 0;
+}
+.cons .cons-opcion {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.cons .cons-opcion:hover {
+  background: var(--bg-3);
+}
+.cons .cons-opcion.elegida {
+  border-color: var(--accent-exp);
+  box-shadow: inset 0 0 0 1px var(--accent-exp);
+  background: var(--bg-3);
+}
+.cons .cons-opcion input,
+.cons .cons-desp-panel input {
+  margin-top: 0.22rem;
+  accent-color: var(--accent-exp);
+  flex: none;
+}
+.cons .cons-desp {
+  position: relative;
+}
+.cons .cons-desp-boton {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cons .cons-desp-boton.abierto {
+  border-color: var(--accent-exp);
+}
+.cons .cons-desp-boton i {
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--ink-muted);
+  border-bottom: 2px solid var(--ink-muted);
+  transform: rotate(45deg) translateY(-3px);
+  flex: none;
+}
+.cons .cons-desp-panel {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: var(--sombra-panel);
+  padding: 0.4rem;
+}
+.cons .cons-desp-panel .cons-desp-item {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.5rem 0.6rem;
+  border-radius: 6px;
+  cursor: pointer;
+  line-height: 1.35;
+}
+.cons .cons-desp-panel .cons-desp-item:hover {
+  background: var(--bg-3);
+}
+.cons .cons-desp-lista {
+  margin: 0.6rem 0 0 1.1rem;
+  color: var(--ink-2);
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+.cons textarea {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+.cons textarea:focus-visible,
+.cons .cons-desp-boton:focus-visible,
+.cons .cons-guardar:focus-visible {
+  outline: 2px solid var(--accent-exp);
+  outline-offset: 2px;
+}
+.cons .cons-pie {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.cons .cons-guardar {
+  padding: 0.7rem 1.3rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent-exp);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cons .cons-guardar:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cons .cons-aviso {
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+  margin: 0;
+}
+.cons .cons-aviso.error {
+  color: var(--accent-alert);
+}
+@media (max-width: 760px) {
+  .cons .cons-cuerpo {
+    grid-template-columns: 1fr;
+  }
+  .cons .cons-video {
+    position: static;
+    max-width: 320px;
+    margin: 0 auto;
+  }
+}
+
+/* las tres preguntas */
+.cons .cons-num {
+  color: var(--accent-exp);
+  margin-right: 0.15rem;
+}
+.cons .cons-rotulo.chico {
+  font-weight: 500;
+  color: var(--ink-2);
+  margin-bottom: 0.45rem;
+}
+.cons .cons-sub {
+  margin-top: 0.9rem;
+}
+.cons .cons-ab {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.cons .cons-regimen {
+  border: 1px solid var(--rule-soft);
+  border-radius: 10px;
+  padding: 0.7rem 0.8rem 0.3rem;
+  margin: 0;
+  min-width: 0;
+}
+.cons .cons-regimen legend {
+  font-weight: 700;
+  padding: 0 0.4rem;
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .cons .cons-ab {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* la tabla de accesos, al final */
+.cons .cons-accesos {
+  border-top: 1px solid var(--rule-soft);
+  padding: 1.4rem 0 1.6rem;
+  overflow-x: auto;
+}
+.cons .cons-accesos h2 {
+  font-size: 1.05rem;
+  font-weight: 650;
+  margin-bottom: 0.7rem;
+}
+.cons .cons-accesos table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.cons .cons-accesos th,
+.cons .cons-accesos td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.55rem 0.8rem 0.55rem 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.cons .cons-accesos th {
+  color: var(--ink-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cons .cons-accesos td:nth-child(-n + 3) {
+  white-space: nowrap;
+}
+.cons .cons-cambio {
+  display: flex;
+  gap: 0.7rem;
+}
+.cons .cons-cambio + .cons-cambio {
+  margin-top: 0.4rem;
+}
+.cons .cons-cambio span {
+  color: var(--ink-muted);
+  flex: none;
+}
+.cons .cons-cambio ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  line-height: 1.45;
+}
+
+/* el texto que la persona escribió, dentro de la tabla */
+.cons .cons-texto {
+  display: block;
+  quotes: '«' '»';
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  border-left: 2px solid var(--rule);
+  padding-left: 0.6rem;
+  margin: 0.25rem 0;
+}
+.cons .cons-texto.antes {
+  color: var(--ink-muted);
+  text-decoration: line-through;
+}
+
+.cons .cons-desp-panel .cons-desp-item label {
+  cursor: pointer;
+  flex: 1;
+}
+.cons .cons-desp-panel {
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+}
+.cons .cons-pct {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.05rem 0.2rem;
+  margin: 0 0.15rem;
+  border: 1px solid var(--accent-exp);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* los motivos de quien pide aprobarla tal como vino */
+.cons .cons-motivo {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 0.7rem 0.9rem;
+  margin-bottom: 0.5rem;
+}
+.cons .cons-motivo.elegida {
+  border-color: var(--accent-exp);
+  background: var(--bg-3);
+}
+.cons .cons-motivo > label:first-child {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.cons .cons-motivo input {
+  margin-top: 0.22rem;
+  accent-color: var(--accent-exp);
+  flex: none;
+}
+.cons .cons-motivo .cons-rotulo.chico {
+  margin: 0.7rem 0 0.4rem;
+}
+
+/* las razones ya escritas de cada motivo, para tildar */
+.cons .cons-hechas {
+  margin: 0.6rem 0 0 1.55rem;
+}
+.cons .cons-hecha {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.28rem 0;
+  line-height: 1.4;
+}
+.cons .cons-hecha label {
+  cursor: pointer;
+}
+.cons .cons-hechas textarea {
+  margin-top: 0.45rem;
+}
+/* los senadores que votaron a favor: se desmarca al que cambiaría */
+.cons .cons-senadores {
+  margin: 0.3rem 0 0.6rem 1.55rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 0.93rem;
+}
+.cons .cons-senadores p {
+  margin: 0 0 0.5rem;
+}
+.cons .cons-senadores-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.1rem 0.8rem;
+}
+.cons .cons-senadores-lista label {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+  cursor: pointer;
+  padding: 0.12rem 0;
+}
+.cons .cons-senadores-lista input {
+  margin: 0;
+}
+.cons .cons-senadores-lista label.cambia span {
+  color: var(--accent-alert);
+  font-weight: 600;
+  text-decoration: line-through;
+}
+.cons .cons-senadores .cons-senadores-res {
+  margin: 0.6rem 0 0;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* el pie: dónde seguir los resultados */
+.cons .cons-referentes {
+  border-top: 1px solid var(--rule-soft);
+  padding: 1.2rem 0 3rem;
+  color: var(--ink-2);
+  text-align: justify;
+}
+
+.cons .cons-publica {
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+  margin-bottom: 0.7rem;
+}
+
+.cons iframe.cons-video {
+  border: 0;
+}
+
+.cons .cons-cuerpo.sin-video {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 860px;
+}

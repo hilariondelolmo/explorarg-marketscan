@@ -36,6 +36,8 @@ const DichoDato = lazy(() => import('./pages/DichoDato.jsx'));
 const Situacion = lazy(() => import('./pages/Situacion.jsx'));
 const Agente = lazy(() => import('./pages/Agente.jsx'));
 const Suscriptores = lazy(() => import('./pages/Suscriptores.jsx'));
+const Consulta = lazy(() => import('./pages/Consulta.jsx'));
+const Referentes = lazy(() => import('./pages/Referentes.jsx'));
 const Tutoriales = lazy(() => import('./pages/Tutoriales.jsx'));
 const AcercaDe = lazy(() => import('./pages/AcercaDe.jsx'));
 
@@ -89,6 +91,9 @@ export default function App() {
           <Route path="/analista" element={<Navigate to="/agente/analista" replace />} />
           {/* Área reservada, de uso interno: hay que estar logueado y autorizado (HDO, 27/11/2026) */}
           <Route path="/suscriptores/:seccion?/:id?" element={<Suscriptores />} />
+          {/* La consulta «El ejercicio»: no está en el menú; se entra con el enlace personal */}
+          <Route path="/ejercicio/:clave?" element={<Consulta />} />
+          <Route path="/referentes-de-la-industria" element={<Referentes />} />
           <Route path="/tutoriales" element={<Tutoriales />} />
           <Route path="/acerca-de" element={<AcercaDe />} />
           <Route path="/export-grafico/:id" element={<ExportGrafico />} />

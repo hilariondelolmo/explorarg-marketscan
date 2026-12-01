@@ -150,6 +150,15 @@ export default function Nav() {
               Reforma Ley 27.640
             </NavLink>
           </li>
+          {/* Los resultados de la consulta «El ejercicio» (HDO, 1/12/2026) */}
+          <li>
+            <NavLink
+              to="/referentes-de-la-industria"
+              className={({ isActive }) => (isActive ? 'active' : '')}
+            >
+              Referentes
+            </NavLink>
+          </li>
           <li>
             <NavLink
               to="/articulos"

@@ -32,6 +32,9 @@
     "api/reservada.js": {
       "maxDuration": 30
     },
+    "api/consulta.js": {
+      "maxDuration": 30
+    },
     "api/pago-mp.js": {
       "maxDuration": 30
     }

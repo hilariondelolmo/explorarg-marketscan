@@ -196,25 +196,20 @@ a.nav-dropdown-item.active {
    links (con la animación, lo que se mide es el tramo anterior). Resultado: ningún rótulo se
    parte desde los 994 px; por debajo, los rótulos largos van en dos renglones, como ya pasaba
    antes de sumar el ítem (antes se partían por debajo de los 1.230 px). */
+/* 1/12/2026: se sumó «Referentes» (once elementos). Ya no entran con la medida de base ni en el contenedor
+   de 1.280 px, así que cada tramo pasó a empezar más arriba: el de base es el que antes empezaba en 1.250. */
+.top-nav-inner { gap: 1rem; }
+.top-nav-links { gap: 0.1rem; }
+.top-nav-links a,
+.top-nav-links .nav-dropdown-trigger { padding-left: 0.45rem; padding-right: 0.45rem; font-size: 0.9rem; }
+
 @media (max-width: 1300px) {
-  .top-nav-inner { gap: 1rem; }
-  .top-nav-links { gap: 0.1rem; }
-  .top-nav-links a,
-  .top-nav-links .nav-dropdown-trigger { padding-left: 0.6rem; padding-right: 0.6rem; }
-}
-
-@media (max-width: 1250px) {
-  .top-nav-links a,
-  .top-nav-links .nav-dropdown-trigger { padding-left: 0.45rem; padding-right: 0.45rem; font-size: 0.9rem; }
-}
-
-@media (max-width: 1160px) {
   .top-nav-inner { gap: 0.8rem; }
   .top-nav-links a,
   .top-nav-links .nav-dropdown-trigger { padding-left: 0.36rem; padding-right: 0.36rem; font-size: 0.86rem; }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1215px) {
   .top-nav-inner { gap: 0.7rem; }
   .top-nav-links { gap: 0; }
   .top-nav-links a,
@@ -222,10 +217,16 @@ a.nav-dropdown-item.active {
   .top-nav-links .theme-toggle { margin-left: 0.2rem; }
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1130px) {
   .top-nav-inner { gap: 0.6rem; }
   .top-nav-links a,
   .top-nav-links .nav-dropdown-trigger { padding-left: 0.25rem; padding-right: 0.25rem; font-size: 0.8rem; }
+}
+
+@media (max-width: 1085px) {
+  .top-nav-inner { gap: 0.5rem; }
+  .top-nav-links a,
+  .top-nav-links .nav-dropdown-trigger { padding-left: 0.2rem; padding-right: 0.2rem; font-size: 0.76rem; }
 }
 
 @media (max-width: 820px) {

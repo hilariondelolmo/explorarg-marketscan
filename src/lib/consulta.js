@@ -1,0 +1,14 @@
+// La consulta «El ejercicio» y la página «Referentes de la industria»: lo que comparten las dos páginas.
+
+/**
+ * El video del ejercicio en YouTube: solo el identificador (lo que va después de "v=" o de "/shorts/").
+ * Mientras esté vacío, en esta Mac se ve la copia local y en el sitio publicado no se muestra ningún video.
+ */
+export const VIDEO_YOUTUBE = '';
+
+/** Dónde está el video para mostrarlo: YouTube si ya se subió; si no, la copia local (solo en desarrollo). */
+export function videoDelEjercicio(clave) {
+  if (VIDEO_YOUTUBE) return { youtube: `https://www.youtube-nocookie.com/embed/${VIDEO_YOUTUBE}?rel=0&playsinline=1` };
+  if (import.meta.env.DEV) return { archivo: `/api/consulta?video=1${clave ? `&clave=${encodeURIComponent(clave)}` : ''}#t=0.1` };
+  return null;
+}
