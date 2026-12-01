@@ -3,16 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { SENADORES } from '../data/mapa-recinto.js';
 import { CAMBIOS, MOTIVOS, RAZONES_HECHAS, Video } from './Consulta.jsx';
 import { videoDelEjercicio } from '../lib/consulta.js';
-import { ProveedorDeCuenta, useCuenta } from '../lib/cuenta/Cuenta.jsx';
-import { CajaDeIngreso } from './AgenteEntrada.jsx';
-import './Agente.css';
 import './Page.css';
 import './Referentes.css';
 
 // «Referentes de la industria» (/referentes-de-la-industria; HDO, 1/12/2026): los resultados de la consulta «El ejercicio».
 // Decisiones de HDO: se publican **con nombres**, y hasta no tener un mínimo de 15 respuestas la página solo dice que
-// se están procesando. Por ahora la ven solo los suscriptores: el candado está en el servidor (api/consulta.js) y acá
-// se muestra la caja de ingreso del Agente a quien no entró. `?vista=ejemplo` la muestra armada con personas inventadas (modo de prueba).
+// se están procesando. Desde el 1/12/2026 la puede ver cualquiera (antes, solo suscriptores) y está en el menú.
+// `?vista=...` la muestra armada con personas inventadas (modo de prueba).
 // Los textos son un borrador: los define HDO.
 
 const BIO = { biodiesel: 'Biodiésel', bioetanol: 'Bioetanol' };
@@ -34,27 +31,14 @@ const cambioEscrito = (p, c) => CAMBIOS.find(([v]) => v === c)[1].replace('{pct}
 const cambioCorto = (c) => CAMBIOS.find(([v]) => v === c)[1].replace('el {pct}', 'un porcentaje');
 
 export default function Referentes() {
-  return (
-    <ProveedorDeCuenta>
-      <Pagina />
-    </ProveedorDeCuenta>
-  );
-}
-
-function Pagina() {
-  const cuenta = useCuenta();
-  const { puedeConsultar, cabeceras } = cuenta;
-  const uid = cuenta.usuario?.uid ?? null;
-  const [negado, setNegado] = useState(false);
   const [parametros] = useSearchParams();
-  // ?vista=ejemplo: el modo de prueba para suscriptores; ?vista=<clave>: el mismo modo, abierto para quien tenga el enlace
-  const vista = parametros.get('vista');
-  const conClave = Boolean(vista) && vista !== 'ejemplo';
-  const [abierta, setAbierta] = useState(conClave ? null : false); // null: todavía no se sabe si la clave vale
+  // ?vista=<lo que sea>: el modo de prueba, con personas inventadas (los enlaces de prueba ya repartidos siguen andando)
+  const prueba = Boolean(parametros.get('vista'));
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(false);
   const hayVideo = Boolean(videoDelEjercicio());
 
+  // que los buscadores no la listen
   useEffect(() => {
     const meta = document.createElement('meta');
     meta.name = 'robots';
@@ -63,64 +47,16 @@ function Pagina() {
     return () => meta.remove();
   }, []);
 
-  // con clave en el enlace se pide sin sesión; si la clave no vale, sigue el camino de los suscriptores
   useEffect(() => {
-    if (!conClave) return undefined;
     let vivo = true;
-    fetch(`/api/consulta?resumen=1&demo=${encodeURIComponent(vista)}`)
-      .then(async (r) => {
-        if (!vivo) return;
-        if (!r.ok) return setAbierta(false);
-        setDatos(await r.json());
-        setAbierta(true);
-      })
-      .catch(() => vivo && setAbierta(false));
+    fetch(`/api/consulta?resumen=1${prueba ? '&demo=1' : ''}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => vivo && setDatos(d))
+      .catch(() => vivo && setError(true));
     return () => {
       vivo = false;
     };
-  }, [conClave, vista]);
-
-  useEffect(() => {
-    if (!puedeConsultar || abierta !== false) return undefined;
-    let vivo = true;
-    (async () => {
-      try {
-        const r = await fetch(`/api/consulta?resumen=1${vista ? '&demo=1' : ''}`, { headers: await cabeceras() });
-        if (!vivo) return;
-        if (r.status === 403) return setNegado(true);
-        if (!r.ok) return setError(true);
-        setDatos(await r.json());
-      } catch {
-        if (vivo) setError(true);
-      }
-    })();
-    return () => {
-      vivo = false;
-    };
-  }, [vista, abierta, puedeConsultar, uid, cabeceras]);
-
-  if (abierta === false && cuenta.estado !== 'cargando' && (!puedeConsultar || negado)) {
-    return (
-      <section className="page-section ref">
-        <div className="container">
-          <div className="ref-hero espera">
-            <p className="ref-kicker">El ejercicio</p>
-            <h1>Referentes de la industria</h1>
-            <p className="ref-bajada">
-              {negado
-                ? 'Tu cuenta no está habilitada para ver esta página.'
-                : 'Por ahora esta página es para suscriptores. Para verla hay que ingresar a explorarg.com con una cuenta habilitada por Explora.'}
-            </p>
-          </div>
-          {!negado && (
-            <div className="ag ref-ingreso">
-              <CajaDeIngreso />
-            </div>
-          )}
-        </div>
-      </section>
-    );
-  }
+  }, [prueba]);
 
   if (!datos || datos.estado === 'procesando') {
     return (
