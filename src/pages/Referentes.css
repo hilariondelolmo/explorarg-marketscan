@@ -574,3 +574,69 @@
   max-width: 460px;
   margin-bottom: 3rem;
 }
+
+/* Estado actual del ejercicio (solo por enlace): el seguimiento persona por persona */
+.ref .ref-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+.ref .ref-filtros button {
+  border: 1.5px solid var(--ref-noche);
+  background: #fff;
+  color: var(--ref-noche);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+.ref .ref-filtros button b {
+  margin-left: 4px;
+}
+.ref .ref-filtros button.activo {
+  background: var(--ref-noche);
+  color: var(--ref-amarillo);
+}
+.ref .ref-tabla {
+  overflow-x: auto;
+  border: 1px solid #d9dee8;
+  border-radius: 10px;
+}
+.ref .ref-tabla table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.ref .ref-tabla th,
+.ref .ref-tabla td {
+  padding: 8px 12px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid #e6eaf1;
+}
+.ref .ref-tabla th {
+  background: var(--ref-noche);
+  color: #fff;
+  font-weight: 600;
+}
+.ref .ref-tabla tr:last-child td {
+  border-bottom: 0;
+}
+.ref .ref-tabla td em {
+  font-style: normal;
+  font-weight: 600;
+}
+.ref .ref-tabla tr.respondio td em {
+  color: var(--ref-biodiesel);
+}
+.ref .ref-tabla tr.no_respondio td em {
+  color: #b42318;
+}
+.ref .ref-tabla tr.abierto td em {
+  color: var(--ref-bioetanol);
+}
+.ref .ref-tabla tr.sin_abrir td {
+  color: #7a8599;
+}

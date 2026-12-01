@@ -105,19 +105,28 @@ async function escribirUno(clave, { respuesta, accesos }) {
 // El modo de prueba de «Referentes de la industria» se abre sin ingresar con un enlace que lleva una clave al azar
 // (HDO, 1/12/2026). La clave no está en el repositorio: en esta Mac, config.json ({ "vista": "..." }) en la carpeta de
 // la consulta; publicado, Firestore, documento consulta_config/prueba.
-let claveVista = null;
-async function claveDeLaVista() {
-  if (!claveVista || Date.now() > claveVista.hasta) {
+let config = null;
+async function leerConfig() {
+  if (!config || Date.now() > config.hasta) {
     const valor = enVercel()
-      ? ((await getFirestore(app()).collection('consulta_config').doc('prueba').get()).data()?.vista ?? null)
-      : (leer('config.json')?.vista ?? null);
-    claveVista = { valor, hasta: Date.now() + 5 * 60_000 };
+      ? ((await getFirestore(app()).collection('consulta_config').doc('prueba').get()).data() ?? {})
+      : (leer('config.json') ?? {});
+    config = { valor, hasta: Date.now() + 5 * 60_000 };
   }
-  return claveVista.valor;
+  return config.valor;
 }
+const claveDeLaVista = async () => (await leerConfig()).vista ?? null;
 export async function esLaVistaDePrueba(clave) {
   if (typeof clave !== 'string' || clave.length < 12) return false;
   const valor = await claveDeLaVista();
+  return Boolean(valor) && clave === valor;
+}
+// El estado actual del ejercicio (HDO, 1/12/2026): la misma página con las respuestas que haya hasta ese momento, sin
+// esperar el mínimo, y con el seguimiento persona por persona. Se abre solo con un enlace que lleva otra clave al azar,
+// guardada en el mismo lugar (campo `estado`); no figura en el sitio.
+export async function esLaClaveDelEstado(clave) {
+  if (typeof clave !== 'string' || clave.length < 24) return false;
+  const valor = (await leerConfig()).estado ?? null;
   return Boolean(valor) && clave === valor;
 }
 
@@ -280,32 +289,47 @@ let guardado = null;
 /** Las personas inventadas del modo de prueba. */
 export const ejemplo = () => deEjemplo();
 
-export async function resultados({ demo = false } = {}) {
-  // la vista de ejemplo también anda publicada: está detrás del mismo candado de suscriptores y son personas inventadas
+export async function resultados({ demo = false, enVivo = false } = {}) {
+  // la vista de ejemplo también anda publicada: son personas inventadas
   if (demo) return deEjemplo();
-  if (enVercel() && guardado && Date.now() < guardado.hasta) return guardado.datos;
+  if (!enVivo && enVercel() && guardado && Date.now() < guardado.hasta) return guardado.datos;
   const lista = await leerTodos();
   const reales = Object.keys(lista).filter((k) => !lista[k].prueba);
   const claves = reales.length ? reales : Object.keys(lista);
   const invitados = reales.length ? Number(process.env.CONSULTA_TOTAL) || reales.length : claves.length;
   const con = claves.filter((k) => lista[k].respuesta);
+  const quien = (k) => ({ nombre: lista[k].nombre, biocombustible: lista[k].biocombustible });
+  const ultimo = (k) => lista[k].accesos[lista[k].accesos.length - 1];
+  const situacion = (k) => (lista[k].respuesta ? 'respondio' : !lista[k].accesos.length ? 'sin_abrir' : resultado(ultimo(k), true) === 'no_respondio' ? 'no_respondio' : 'abierto');
   let datos;
-  if (con.length < minimo()) {
+  if (con.length < minimo() && !enVivo) {
     datos = { estado: 'procesando', invitados, actualizado: new Date().toISOString() };
   } else {
-    const quien = (k) => ({ nombre: lista[k].nombre, biocombustible: lista[k].biocombustible });
-    const callaron = claves.filter((k) => {
-      const l = lista[k].accesos;
-      return l.length && !lista[k].respuesta && resultado(l[l.length - 1], true) === 'no_respondio';
-    });
     datos = {
       estado: 'publicado',
       de_prueba: !reales.length,
       invitados,
       personas: con.map((k) => ({ ...quien(k), ...lista[k].respuesta, primera: lista[k].accesos.find((a) => a.cambios.length)?.cambios[0].hora || lista[k].respuesta.guardada })),
-      no_respondieron: callaron.map(quien),
+      no_respondieron: claves.filter((k) => situacion(k) === 'no_respondio').map(quien),
       sin_abrir: invitados - claves.filter((k) => lista[k].accesos.length).length,
       actualizado: new Date().toISOString(),
+    };
+  }
+  if (enVivo) {
+    // no se guarda en memoria: es lo que hay en la base en ese instante
+    return {
+      ...datos,
+      en_vivo: true,
+      minimo: minimo(),
+      seguimiento: claves.map((k) => ({
+        ...quien(k),
+        situacion: situacion(k),
+        accesos: lista[k].accesos.length,
+        primero: lista[k].accesos[0]?.inicio || null,
+        ultimo: ultimo(k)?.inicio || null,
+        respondio: lista[k].accesos.find((a) => a.cambios.length)?.cambios[0].hora || lista[k].respuesta?.guardada || null,
+        cambios: Math.max(lista[k].accesos.reduce((t, a) => t + a.cambios.length, 0) - 1, 0),
+      })),
     };
   }
   guardado = { hasta: Date.now() + SEGUNDOS_EN_MEMORIA * 1000, datos };

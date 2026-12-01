@@ -33,7 +33,9 @@ const cambioCorto = (c) => CAMBIOS.find(([v]) => v === c)[1].replace('el {pct}',
 export default function Referentes() {
   const [parametros] = useSearchParams();
   // ?vista=<lo que sea>: el modo de prueba, con personas inventadas (los enlaces de prueba ya repartidos siguen andando)
-  const prueba = Boolean(parametros.get('vista'));
+  // ?estado=<clave al azar>: el estado actual del ejercicio, sin esperar el mínimo y con el seguimiento (solo por enlace)
+  const estado = parametros.get('estado');
+  const prueba = Boolean(parametros.get('vista')) && !estado;
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(false);
   const hayVideo = Boolean(videoDelEjercicio());
@@ -49,14 +51,14 @@ export default function Referentes() {
 
   useEffect(() => {
     let vivo = true;
-    fetch(`/api/consulta?resumen=1${prueba ? '&demo=1' : ''}`)
+    fetch(`/api/consulta?resumen=1${estado ? `&estado=${encodeURIComponent(estado)}` : prueba ? '&demo=1' : ''}`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => vivo && setDatos(d))
       .catch(() => vivo && setError(true));
     return () => {
       vivo = false;
     };
-  }, [prueba]);
+  }, [prueba, estado]);
 
   if (!datos || datos.estado === 'procesando') {
     return (
@@ -127,9 +129,17 @@ export default function Referentes() {
             <i className="si" style={{ width: pct(n) }} />
             <i className="callo" style={{ width: pct(callaron) }} />
           </div>
+          {datos.en_vivo && (
+            <p className="ref-cartel">
+              Estado actual del ejercicio: esta vista es privada y se abre solo con este enlace. La página pública va a mostrar los resultados recién con{' '}
+              {datos.minimo} respuestas; hasta entonces dice «Procesando respuestas».
+            </p>
+          )}
           {datos.de_ejemplo && <p className="ref-cartel">Modo de prueba: las personas y las respuestas son inventadas, para ver cómo queda la página.</p>}
           {datos.de_prueba && <p className="ref-cartel">Vista con las respuestas de prueba: todavía no se envió ninguna invitación.</p>}
         </div>
+
+        {datos.en_vivo && <Seguimiento filas={datos.seguimiento} />}
 
         <p className="ref-leyenda">
           <span className="ref-punto biodiesel" /> Biodiésel <span className="ref-punto bioetanol" /> Bioetanol
@@ -211,7 +221,7 @@ export default function Referentes() {
           </Seccion>
         )}
 
-        <Seccion titulo="Respuesta por respuesta" nota="Tocá un nombre para ver todo lo que contestó.">
+        {n > 0 && <Seccion titulo="Respuesta por respuesta" nota="Tocá un nombre para ver todo lo que contestó.">
           <div className="ref-detalle">
             {[...ps].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map((p) => (
               <details key={p.nombre}>
@@ -224,11 +234,72 @@ export default function Referentes() {
               </details>
             ))}
           </div>
-        </Seccion>
+        </Seccion>}
 
         <p className="ref-pie">Actualizado el {fechaLarga(datos.actualizado)}.</p>
       </div>
     </section>
+  );
+}
+
+const SITUACIONES = {
+  respondio: 'Respondió',
+  abierto: 'Tiene la página abierta',
+  no_respondio: 'Entró y no respondió',
+  sin_abrir: 'No abrió su página',
+};
+const ORDEN = ['respondio', 'abierto', 'no_respondio', 'sin_abrir'];
+const fechaCorta = (iso) => (iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '-');
+
+// Solo en el estado actual: los invitados uno por uno, con lo que hizo cada uno hasta ahora
+function Seguimiento({ filas }) {
+  const [filtro, setFiltro] = useState('todos');
+  const cuantos = (s) => filas.filter((f) => f.situacion === s).length;
+  const lista = filas
+    .filter((f) => filtro === 'todos' || f.situacion === filtro)
+    .sort((a, b) => ORDEN.indexOf(a.situacion) - ORDEN.indexOf(b.situacion) || (b.ultimo || '').localeCompare(a.ultimo || '') || a.nombre.localeCompare(b.nombre, 'es'));
+  return (
+    <Seccion titulo="Seguimiento, persona por persona" nota="Qué hizo hasta ahora cada invitado con su enlace. Tocá una situación para ver solo esas personas.">
+      <div className="ref-filtros">
+        {['todos', ...ORDEN].map((s) => (
+          <button key={s} type="button" className={filtro === s ? 'activo' : ''} onClick={() => setFiltro(s)}>
+            {s === 'todos' ? 'Todos' : SITUACIONES[s]} <b>{s === 'todos' ? filas.length : cuantos(s)}</b>
+          </button>
+        ))}
+      </div>
+      <div className="ref-tabla">
+        <table>
+          <thead>
+            <tr>
+              <th>Persona</th>
+              <th>Situación</th>
+              <th>Veces que entró</th>
+              <th>Primer acceso</th>
+              <th>Último acceso</th>
+              <th>Respondió</th>
+              <th>Cambios después</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lista.map((f) => (
+              <tr key={f.nombre} className={f.situacion}>
+                <td>
+                  <span className={`ref-punto ${f.biocombustible}`} /> {f.nombre}
+                </td>
+                <td>
+                  <em>{SITUACIONES[f.situacion]}</em>
+                </td>
+                <td>{f.accesos || '-'}</td>
+                <td>{fechaCorta(f.primero)}</td>
+                <td>{fechaCorta(f.ultimo)}</td>
+                <td>{fechaCorta(f.respondio)}</td>
+                <td>{f.cambios || '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Seccion>
   );
 }
 

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { AccesoCerrado, SinConsulta, entrar, estado, guardarRespuesta, resultados, rutaVideo } from '../server/consulta/datos.js';
+import { AccesoCerrado, SinConsulta, entrar, esLaClaveDelEstado, estado, guardarRespuesta, resultados, rutaVideo } from '../server/consulta/datos.js';
 
 /**
  * La consulta «El ejercicio» (HDO, 1/12/2026). El candado es la clave del enlace: sin una
@@ -10,6 +10,7 @@ import { AccesoCerrado, SinConsulta, entrar, estado, guardarRespuesta, resultado
  * GET  /api/consulta?clave=...          -> el estado, sin anotar un acceso
  * GET  /api/consulta?clave=...&video=1  -> el video de introducción
  * GET  /api/consulta?resumen=1          -> los resultados con nombres, cuando hay un mínimo de respuestas (&demo=1: personas inventadas, para ver la página)
+ * GET  /api/consulta?resumen=1&estado=<clave al azar> -> el estado actual, sin esperar el mínimo, con el seguimiento persona por persona
  *
  * Los datos: en esta Mac, archivos fuera del repositorio; publicado, Firestore (server/consulta/datos.js).
  */
@@ -28,7 +29,12 @@ export default async function handler(req, res) {
     if (parametros.video) return enviarVideo(req, res, await rutaVideo(String(parametros.clave ?? '')));
     // «Referentes de la industria»: desde el 1/12/2026 la puede ver cualquiera (decisión de HDO; antes, solo suscriptores).
     // Con `demo` devuelve las personas inventadas del modo de prueba.
-    if (parametros.resumen) return res.status(200).json(await resultados({ demo: Boolean(parametros.demo) }));
+    // Con `estado` y la clave al azar: lo que hay hasta ese momento, sin esperar el mínimo, y el seguimiento persona por
+    // persona. Con una clave que no es, responde lo mismo que la página pública.
+    if (parametros.resumen) {
+      const enVivo = await esLaClaveDelEstado(String(parametros.estado ?? ''));
+      return res.status(200).json(await resultados({ demo: Boolean(parametros.demo) && !enVivo, enVivo }));
+    }
     const clave = String(parametros.clave ?? '');
     const datos = await estado(clave);
     return datos ? res.status(200).json(datos) : invalido();
