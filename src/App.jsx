@@ -88,7 +88,7 @@ export default function App() {
           <Route path="/poligrafo" element={<Navigate to="/agente" replace />} />
           <Route path="/analista" element={<Navigate to="/agente/analista" replace />} />
           {/* Área reservada, de uso interno: hay que estar logueado y autorizado (HDO, 27/11/2026) */}
-          <Route path="/suscriptores/:seccion?" element={<Suscriptores />} />
+          <Route path="/suscriptores/:seccion?/:id?" element={<Suscriptores />} />
           <Route path="/tutoriales" element={<Tutoriales />} />
           <Route path="/acerca-de" element={<AcercaDe />} />
           <Route path="/export-grafico/:id" element={<ExportGrafico />} />

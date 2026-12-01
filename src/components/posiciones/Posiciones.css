@@ -1,0 +1,621 @@
+/* "Quién dice qué" (/posiciones) y la página de cada persona. Todo cuelga de .pos: el reset de
+   ReformaLey.css (.articulo-reforma * { margin: 0; padding: 0 }) pesa menos que ".pos .algo", así que
+   el orden en que Vite sirva las hojas no cambia nada. */
+
+.pos {
+  /* color de cada sector y de cada postura: las burbujas usan uno u otro según cómo estén agrupadas */
+  --s-ejecutivo: #6D4BC4;
+  --s-senado: #1E3A8A;
+  --s-diputados: #0E7490;
+  --s-provincias: #A0522D;
+  --s-biodiesel: #3F7F2A;
+  --s-bioetanol: #B7791F;
+  --s-petroleras: #4B5563;
+  --s-otros: #B0346F;
+  --p-apoya: #1E3A8A;
+  --p-con-cambios: #B45309;
+  --p-rechaza: #C62828;
+  --p-neutral: #6B7280;
+  --pos-suave: color-mix(in srgb, var(--accent-exp) 7%, var(--bg));
+}
+[data-theme='dark'] .pos {
+  --s-senado: #3F63C4;
+  --s-petroleras: #7B8794;
+  --p-apoya: #3F63C4;
+  --p-neutral: #8B9AAB;
+}
+
+.pos button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.pos a {
+  color: var(--accent-exp);
+}
+[data-theme='dark'] .pos a {
+  color: var(--brand-teal);
+}
+
+/* ── Encabezado ── */
+.pos .pos-encabezado {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 12px;
+}
+.pos .pos-encabezado .pos-cargo {
+  text-align: left;
+  font-size: 16px;
+}
+.pos .pos-bajada {
+  margin-bottom: 26px;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ink);
+  text-align: justify;
+}
+.pos h2 {
+  font-size: 1.15rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.pos h3 {
+  font-size: 0.98rem;
+  font-weight: 650;
+}
+
+/* ── La vara ── */
+.pos .pos-vara {
+  margin-bottom: 34px;
+  padding: 22px 24px 18px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--pos-suave);
+}
+.pos .pos-vara-texto h2 {
+  margin-bottom: 8px;
+}
+.pos .pos-vara-texto p {
+  margin-bottom: 10px;
+  font-size: 15.5px;
+  text-align: justify;
+}
+.pos .pos-vara-preguntas {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 16px 0 12px;
+  list-style: none;
+}
+.pos .pos-v {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 14px 12px 16px;
+  border: 1px solid var(--rule);
+  border-left: 5px solid var(--v);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.pos .pos-v-igualdad { --v: #6D4BC4; }
+.pos .pos-v-idoneidad { --v: #0E7490; }
+.pos .pos-v-necesidad { --v: #B7791F; }
+.pos .pos-v-proporcionalidad { --v: #B0346F; }
+.pos .pos-v-n {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--v);
+  opacity: 0.35;
+}
+.pos .pos-v b {
+  font-size: 15.5px;
+  color: var(--v);
+}
+[data-theme='dark'] .pos .pos-v b,
+[data-theme='dark'] .pos .pos-preg-vara {
+  filter: brightness(1.6);
+}
+.pos .pos-v-pregunta {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.pos .pos-v small {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.pos .pos-fuente {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* ── Controles y leyenda ── */
+.pos .pos-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.pos .pos-seg {
+  display: inline-flex;
+  border: 1.5px solid var(--rule);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.pos .pos-seg button {
+  padding: 7px 16px;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pos .pos-seg button.activo {
+  background: var(--accent-exp);
+  color: #fff;
+}
+.pos .pos-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 6px;
+}
+.pos .pos-leyenda-rotulo {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.pos .pos-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px 4px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 13px;
+  color: var(--ink-2);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.pos .pos-chip i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.pos .pos-chip:hover {
+  border-color: var(--c);
+}
+.pos .pos-chip.activo {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, var(--bg));
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ── Burbujas ── */
+.pos .pos-burbujas {
+  position: relative;
+  margin: 6px 0 4px;
+  border: 1px solid var(--rule-soft);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 20% 0%, color-mix(in srgb, var(--accent-exp) 5%, transparent), transparent 55%),
+    var(--bg-3);
+  overflow: hidden;
+  transition: height 0.5s ease;
+}
+.pos .pos-grupo-rotulo {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 8px 0;
+  text-align: center;
+  pointer-events: none;
+}
+.pos .pos-grupo-rotulo b {
+  font-size: 14.5px;
+  line-height: 1.2;
+}
+.pos .pos-grupo-rotulo span {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.pos .pos-burbuja {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  border-radius: 50%;
+  text-decoration: none;
+  will-change: transform;
+  /* el viaje hasta su lugar (al entrar y al reagrupar), cada una con un retraso mínimo para que no salgan en bloque */
+  transition: transform 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 14ms), opacity 0.25s ease;
+}
+.pos .pos-burbujas.sin-animar,
+.pos .pos-burbujas.sin-animar .pos-burbuja {
+  transition: none;
+}
+.pos .pos-burbuja:focus-visible {
+  outline: none;
+}
+.pos .pos-cara {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18), inset 0 0 0 2px rgba(255, 255, 255, 0.22);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.4s ease;
+  animation: pos-flota 5.5s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.5s);
+}
+.pos .pos-cara img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 3px solid var(--c);
+  border-radius: 50%;
+}
+@keyframes pos-flota {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -3px; }
+}
+.pos .pos-burbuja:hover .pos-cara,
+.pos .pos-burbuja:focus-visible .pos-cara,
+.pos .pos-burbuja.activa .pos-cara {
+  transform: scale(1.12);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28), 0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent);
+}
+.pos .pos-apellido {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  width: 96px;
+  margin-left: -48px;
+  font-size: 10.5px;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.pos .pos-burbuja.activa .pos-apellido {
+  color: var(--ink);
+  font-weight: 600;
+}
+.pos .pos-burbuja.apagada {
+  opacity: 0.16;
+}
+.pos .pos-ficha {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--sombra-panel);
+  pointer-events: none;
+}
+.pos .pos-ficha b {
+  font-size: 15px;
+}
+.pos .pos-ficha-cargo {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+.pos .pos-ficha-postura {
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.pos .pos-ficha p {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.pos .pos-ficha-entrar {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.pos .pos-ayuda {
+  margin-bottom: 30px;
+  font-size: 13px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+/* ── Avatar (lista y página de la persona) ── */
+.pos .pos-avatar {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font-weight: 700;
+  overflow: hidden;
+}
+.pos .pos-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ── Lista en una línea ── */
+.pos .pos-lista > h2 {
+  margin-bottom: 4px;
+}
+.pos .pos-lista-grupo {
+  margin-top: 18px;
+}
+.pos .pos-lista-grupo h3 {
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--rule);
+}
+.pos .pos-lista-grupo h3 small {
+  margin-left: 6px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.pos .pos-lista ul {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 28px;
+  list-style: none;
+}
+.pos .pos-lista li {
+  border-bottom: 1px solid var(--rule-soft);
+}
+.pos .pos-lista li a {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 6px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.pos .pos-lista li a:hover {
+  background: var(--bg-3);
+}
+.pos .pos-lista-cuerpo {
+  font-size: 14.5px;
+  line-height: 1.4;
+}
+.pos .pos-lista-cargo {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+.pos .pos-lista-resumen {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+}
+.pos .pos-pie {
+  margin-top: 26px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+/* ── Página de la persona ── */
+.pos .pos-volver {
+  display: inline-block;
+  margin-bottom: 16px;
+  font-size: 14px;
+  text-decoration: none;
+}
+.pos .pos-hero {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  padding: 22px 24px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--pos-suave);
+}
+.pos .pos-hero-cuerpo {
+  flex: 1;
+  min-width: 0;
+}
+.pos .pos-sello {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--c);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
+.pos .pos-sello-apoya { --c: var(--p-apoya); }
+.pos .pos-sello-con-cambios { --c: var(--p-con-cambios); }
+.pos .pos-sello-rechaza { --c: var(--p-rechaza); }
+.pos .pos-sello-neutral { --c: var(--p-neutral); }
+.pos .pos-hero-resumen {
+  margin-top: 10px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.pos .pos-frase {
+  margin: 14px 0 0;
+  padding-left: 16px;
+  border-left: 4px solid var(--accent-exp);
+  font-style: normal;
+  color: var(--ink);
+}
+.pos .pos-frase p {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.pos .pos-frase footer {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.pos .pos-bloque {
+  margin-top: 30px;
+}
+.pos .pos-bloque > h2 {
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--rule);
+}
+.pos .pos-bloque > h3 {
+  margin: 18px 0 8px;
+}
+.pos .pos-nota {
+  margin: 8px 0 12px;
+  font-size: 13.5px;
+  color: var(--ink-muted);
+}
+.pos .pos-declaraciones {
+  list-style: none;
+}
+.pos .pos-declaraciones li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.pos .pos-decl-cab {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+.pos .pos-decl-cab b {
+  font-size: 14px;
+}
+.pos .pos-decl-cab span {
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+.pos .pos-declaraciones p {
+  font-size: 15.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.pos .pos-decl-fuentes {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.pos .pos-dicho {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  list-style: none;
+}
+.pos .pos-dicho a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 14.5px;
+  text-decoration: none;
+}
+.pos .pos-dicho a:hover {
+  border-color: var(--accent-exp);
+}
+.pos .pos-dicho b {
+  flex: 0 0 auto;
+  max-width: 45%;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-align: right;
+  color: var(--accent-alert);
+}
+.pos .pos-preguntas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  list-style: none;
+}
+.pos .pos-preguntas li {
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--rule);
+  border-left: 5px solid var(--v);
+  border-radius: 10px;
+}
+.pos .pos-preg-vara {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--v);
+}
+.pos .pos-preguntas p {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.pos .pos-respuesta p {
+  margin-top: 12px;
+  padding: 16px 18px;
+  border: 1.5px dashed var(--rule);
+  border-radius: 12px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.pos .pos-pasos {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 34px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+}
+.pos .pos-pasos a {
+  text-decoration: none;
+}
+
+@media (max-width: 900px) {
+  .pos .pos-vara-preguntas { grid-template-columns: repeat(2, 1fr); }
+  .pos .pos-lista ul,
+  .pos .pos-dicho,
+  .pos .pos-preguntas { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .pos .pos-vara { padding: 16px 14px 14px; }
+  .pos .pos-vara-preguntas { grid-template-columns: 1fr; }
+  .pos .pos-hero { flex-direction: column; gap: 14px; padding: 16px; }
+  .pos .pos-frase p { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pos .pos-cara { animation: none; }
+  .pos .pos-burbujas { transition: none; }
+}

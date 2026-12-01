@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import SectionNav from '../components/SectionNav.jsx';
 import CrushingEvolucion from '../components/crushing/CrushingEvolucion.jsx';
@@ -9,6 +10,9 @@ import { CajaDeIngreso } from './AgenteEntrada.jsx';
 import './Page.css';
 import './Agente.css';
 
+// Se carga recién cuando alguien abre esa pestaña: no pesa en las pantallas del crushing
+const Posiciones = lazy(() => import('../components/posiciones/Posiciones.jsx'));
+
 // Área reservada (pedido de HDO del 27/11/2026): herramientas de uso interno. Para ver
 // el contenido hay que estar logueado en explorarg.com y estar autorizado de antemano.
 //  - sin sesión se ve la caja de ingreso, la misma del Agente;
@@ -18,6 +22,10 @@ import './Agente.css';
 // la página ni están en el repositorio. Acá solo se le muestra a cada uno en qué quedó.
 //
 // Los títulos y los textos de entrada son provisorios: los define HDO.
+//
+// Cada herramienta dice qué conjunto de datos pide (`que`; sin él, el del crushing). Una con
+// `propia` dibuja su cabecera ella misma y trae también sus textos con los datos; con `subrutas`
+// tiene páginas que cuelgan de la suya (/suscriptores/posiciones/<id>).
 const SECTIONS = [
   {
     id: 'crushing', label: 'Crushing: hoy', root: true, Comp: CrushingHoy,
@@ -37,6 +45,8 @@ const SECTIONS = [
     caput:
       'Partiendo de los precios del día, o de los que escribas, cuatro pruebas: comparar tu escenario con los datos del día; mover una variable y ver en qué valor cambia el destino que más conviene; mover dos a la vez; y repartir un volumen de soja cuando los destinos tienen tope, porque ni el mercado local ni el corte obligatorio absorben todo.',
   },
+  // Las posiciones sobre la ley de biocombustibles, una por persona (HDO, 30/11/2026: va acá adentro, no en el sitio abierto)
+  { id: 'posiciones', label: 'Quién dice qué', que: 'posiciones', propia: true, subrutas: true, Comp: Posiciones },
 ];
 const RAIZ = SECTIONS.find((s) => s.root);
 
@@ -72,8 +82,8 @@ function BarraDeSesion() {
 
 // Lo que ve quien ya ingresó. Recién acá se piden los datos: si el servidor dice que la
 // cuenta no está autorizada, no se muestra ni la descripción de las herramientas.
-function Adentro({ activa }) {
-  const { estado, datos, error } = useReservada('crushing');
+function Adentro({ activa, id }) {
+  const { estado, datos, error } = useReservada(activa.que ?? 'crushing');
   const { Comp } = activa;
   if (estado === 'no_autorizado') {
     return (
@@ -95,25 +105,37 @@ function Adentro({ activa }) {
     <>
       <SectionNav sections={SECTIONS} basePath="/suscriptores" />
       <BarraDeSesion />
+      {activa.propia && estado === 'listo' && (
+        <Suspense fallback={<section className="page-section"><div className="container"><Cartel>Cargando…</Cartel></div></section>}>
+          <Comp datos={datos} id={id} base={`/suscriptores/${activa.id}`} />
+        </Suspense>
+      )}
+      {activa.propia && estado !== 'listo' && (
+        <section className="page-section">
+          <div className="container"><Cartel>{estado === 'cargando' ? 'Cargando…' : error}</Cartel></div>
+        </section>
+      )}
       {/* La herramienta va al ancho general del sitio y con la cabecera estándar (reglas de HDO del 23/11/2026);
           la caja angosta de .pg.ag queda solo para la página de ingreso. */}
-      <section key={activa.id} className="page-section pagina-cabecera" id={activa.id}>
-        <div className="container">
-          <div className="section-header cx-cabecera">
-            <h2>{activa.titulo}</h2>
-            <p>{activa.caput}</p>
+      {!activa.propia && (
+        <section key={activa.id} className="page-section pagina-cabecera" id={activa.id}>
+          <div className="container">
+            <div className="section-header cx-cabecera">
+              <h2>{activa.titulo}</h2>
+              <p>{activa.caput}</p>
+            </div>
+            {estado === 'cargando' && <Cartel>Cargando…</Cartel>}
+            {(estado === 'sin_datos' || estado === 'error') && <Cartel>{error}</Cartel>}
+            {estado === 'listo' && <Comp datos={datos} />}
           </div>
-          {estado === 'cargando' && <Cartel>Cargando…</Cartel>}
-          {(estado === 'sin_datos' || estado === 'error') && <Cartel>{error}</Cartel>}
-          {estado === 'listo' && <Comp datos={datos} />}
-        </div>
-      </section>
+        </section>
+      )}
     </>
   );
 }
 
 function Contenido() {
-  const { seccion } = useParams();
+  const { seccion, id } = useParams();
   const cuenta = useCuenta();
   if (seccion === RAIZ.id) return <Navigate to="/suscriptores" replace />;
 
@@ -142,7 +164,10 @@ function Contenido() {
       </section>
     );
   }
-  return <Adentro activa={SECTIONS.find((x) => x.id === seccion) || RAIZ} />;
+  const activa = SECTIONS.find((x) => x.id === seccion) || RAIZ;
+  // Solo las herramientas con páginas propias admiten un tramo más en la dirección
+  if (id && !activa.subrutas) return <Navigate to={activa.root ? '/suscriptores' : `/suscriptores/${activa.id}`} replace />;
+  return <Adentro key={activa.que ?? 'crushing'} activa={activa} id={id} />;
 }
 
 export default function Suscriptores() {

@@ -2,11 +2,12 @@
 //
 // Los datos del área reservada NO están en el repositorio (es público) ni viajan con la
 // página: los entrega api/reservada.js, después del candado. Cada conjunto es un JSON
-// con nombre (hoy uno solo, "crushing") que arma un programa de scripts/.
+// con nombre que arma un programa de scripts/: "crushing" (regenerate_crushing.py) y
+// "posiciones" (posiciones_json.py, la herramienta «Quién dice qué»).
 //
 // Dónde vive ese JSON:
 //   - en esta Mac: ~/.cache/explorarg/reservada/<nombre>.json (o la carpeta que diga
-//     RESERVADA_CARPETA). Lo escribe scripts/regenerate_crushing.py.
+//     RESERVADA_CARPETA). Lo escribe el programa de cada conjunto.
 //   - publicado (Vercel): en Firestore, colección "reservada". Como un documento de
 //     Firestore no pasa de 1 MB, el JSON se guarda en partes:
 //         reservada/<nombre>          { partes: N, generado, bytes }
@@ -20,7 +21,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { app, hayLlave } from '../cuentas/firebase.js';
 
 /** Los conjuntos que existen. Un nombre que no está acá no se sirve. */
-export const CONJUNTOS = ['crushing'];
+export const CONJUNTOS = ['crushing', 'posiciones'];
 
 export const COLECCION = 'reservada';
 /** Caracteres por parte: muy por debajo del límite de 1 MB de Firestore, aun con acentos. */

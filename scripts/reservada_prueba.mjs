@@ -65,7 +65,7 @@ const carpeta = mkdtempSync(path.join(os.tmpdir(), 'reservada-prueba-'));
 try {
   writeFileSync(path.join(carpeta, 'crushing.json'), JSON.stringify({ meta: { nota: 'de prueba' }, filas: [] }));
   conEntorno({ RESERVADA_CARPETA: carpeta });
-  control('copia local sin cuentas: dice que la persona entra', await llamar('/api/reservada'), [200, { autorizado: true, conjuntos: ['crushing'] }]);
+  control('copia local sin cuentas: dice que la persona entra', await llamar('/api/reservada'), [200, { autorizado: true, conjuntos: ['crushing', 'posiciones'] }]);
   control('copia local sin cuentas: entrega el conjunto', await llamar('/api/reservada?que=crushing'), [200, { meta: { nota: 'de prueba' }, filas: [] }]);
   control('un conjunto que no existe no se sirve', (await llamar('/api/reservada?que=../../secreto'))[0], 503);
   conEntorno({ RESERVADA_CARPETA: path.join(carpeta, 'vacia') });

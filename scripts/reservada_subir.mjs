@@ -1,11 +1,12 @@
 // Sube a Firestore los datos del área reservada, para que los lea el sitio publicado.
 //
-//   node scripts/reservada_subir.mjs             simulacro: dice qué subiría, no toca nada
-//   node scripts/reservada_subir.mjs --subir     sube de verdad
+//   node scripts/reservada_subir.mjs                      simulacro: dice qué subiría, no toca nada
+//   node scripts/reservada_subir.mjs --subir              sube de verdad todos los conjuntos
+//   node scripts/reservada_subir.mjs --subir posiciones   sube solo el que se nombra (uno o varios)
 //
 // Lo corre HDO (o Claude con su orden): escribe en la base de producción. Los datos del
 // área reservada no están en el repositorio ni viajan con la página; en esta Mac viven en
-// ~/.cache/explorarg/reservada/<nombre>.json (los arma scripts/regenerate_crushing.py) y
+// ~/.cache/explorarg/reservada/<nombre>.json (los arma el programa de cada conjunto) y
 // publicados, en Firestore, colección "reservada", partidos en documentos de menos de
 // 1 MB (server/reservada/datos.js los vuelve a unir). Necesita la llave del servidor en
 // ~/.cache/explorarg/firebase-servicio.json y el proyecto en .env.local.
@@ -25,6 +26,7 @@ if (existsSync(envLocal)) {
 }
 
 const subir = process.argv.includes('--subir');
+const pedidos = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const { getFirestore } = await import('firebase-admin/firestore');
 const { app, estadoCuentas, hayLlave, proyecto } = await import('../server/cuentas/firebase.js');
 const { COLECCION, CONJUNTOS, LARGO_DE_PARTE, archivoLocal } = await import('../server/reservada/datos.js');
@@ -35,7 +37,13 @@ if (subir && (estadoCuentas() !== 'real' || !hayLlave())) {
   process.exit(1);
 }
 
-for (const nombre of CONJUNTOS) {
+const desconocidos = pedidos.filter((p) => !CONJUNTOS.includes(p));
+if (desconocidos.length) {
+  console.error(`No existe el conjunto: ${desconocidos.join(', ')}. Los que hay: ${CONJUNTOS.join(', ')}.`);
+  process.exit(1);
+}
+
+for (const nombre of pedidos.length ? pedidos : CONJUNTOS) {
   const archivo = archivoLocal(nombre);
   if (!existsSync(archivo)) {
     console.log(`  ${nombre}: no está ${archivo}; no se sube.`);
