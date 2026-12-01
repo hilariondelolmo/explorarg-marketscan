@@ -100,6 +100,21 @@ async function escribirUno(clave, { respuesta, accesos }) {
   }
 }
 
+// El modo de prueba de «Referentes de la industria» se abre sin ingresar con un enlace que lleva una clave al azar
+// (HDO, 1/12/2026). La clave no está en el repositorio: en esta Mac, config.json ({ "vista": "..." }) en la carpeta de
+// la consulta; publicado, Firestore, documento consulta_config/prueba.
+let claveVista = null;
+export async function esLaVistaDePrueba(clave) {
+  if (typeof clave !== 'string' || clave.length < 12) return false;
+  if (!claveVista || Date.now() > claveVista.hasta) {
+    const valor = enVercel()
+      ? ((await getFirestore(app()).collection('consulta_config').doc('prueba').get()).data()?.vista ?? null)
+      : (leer('config.json')?.vista ?? null);
+    claveVista = { valor, hasta: Date.now() + 5 * 60_000 };
+  }
+  return Boolean(claveVista.valor) && clave === claveVista.valor;
+}
+
 /** Todos los destinatarios, con su respuesta y sus accesos: { clave: {...} }. */
 async function leerTodos() {
   if (enVercel()) {
@@ -246,6 +261,9 @@ export const minimo = () => Number(process.env.CONSULTA_MINIMO) > 0 ? Number(pro
 // La función de Vercel queda viva entre pedidos: la página de resultados no relee la base en cada visita
 const SEGUNDOS_EN_MEMORIA = 60;
 let guardado = null;
+
+/** Las personas inventadas del modo de prueba. */
+export const ejemplo = () => deEjemplo();
 
 export async function resultados({ demo = false } = {}) {
   // la vista de ejemplo también anda publicada: está detrás del mismo candado de suscriptores y son personas inventadas

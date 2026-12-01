@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { ErrorDeSesion, exigirSesion } from '../server/cuentas/sesion.js';
 import { puedeEntrar } from '../server/reservada/acceso.js';
-import { AccesoCerrado, SinConsulta, entrar, estado, guardarRespuesta, resultados, rutaVideo } from '../server/consulta/datos.js';
+import { AccesoCerrado, SinConsulta, entrar, estado, ejemplo, esLaVistaDePrueba, guardarRespuesta, resultados, rutaVideo } from '../server/consulta/datos.js';
 
 /**
  * La consulta «El ejercicio» (HDO, 1/12/2026). El candado es la clave del enlace: sin una
@@ -31,6 +31,8 @@ export default async function handler(req, res) {
     if (parametros.resumen) {
       // «Referentes de la industria»: por ahora la ven solo los suscriptores (HDO, 1/12/2026). Los mismos dos
       // candados que el área reservada: una persona logueada, y que figure entre las autorizadas.
+      // El modo de prueba (personas inventadas) se abre sin ingresar con su enlace, que lleva una clave al azar.
+      if (await esLaVistaDePrueba(String(parametros.demo ?? ''))) return res.status(200).json(ejemplo());
       const sesion = await exigirSesion(req);
       if (!puedeEntrar(sesion)) return res.status(403).json({ error: 'Tu cuenta no está habilitada para ver esta página.', codigo: 'no_autorizado' });
       return res.status(200).json(await resultados({ demo: Boolean(parametros.demo) }));

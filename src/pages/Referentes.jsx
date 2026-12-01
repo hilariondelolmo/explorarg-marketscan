@@ -47,7 +47,10 @@ function Pagina() {
   const uid = cuenta.usuario?.uid ?? null;
   const [negado, setNegado] = useState(false);
   const [parametros] = useSearchParams();
-  const ejemplo = parametros.get('vista') === 'ejemplo';
+  // ?vista=ejemplo: el modo de prueba para suscriptores; ?vista=<clave>: el mismo modo, abierto para quien tenga el enlace
+  const vista = parametros.get('vista');
+  const conClave = Boolean(vista) && vista !== 'ejemplo';
+  const [abierta, setAbierta] = useState(conClave ? null : false); // null: todavía no se sabe si la clave vale
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(false);
   const hayVideo = Boolean(videoDelEjercicio());
@@ -60,12 +63,29 @@ function Pagina() {
     return () => meta.remove();
   }, []);
 
+  // con clave en el enlace se pide sin sesión; si la clave no vale, sigue el camino de los suscriptores
   useEffect(() => {
-    if (!puedeConsultar) return undefined;
+    if (!conClave) return undefined;
+    let vivo = true;
+    fetch(`/api/consulta?resumen=1&demo=${encodeURIComponent(vista)}`)
+      .then(async (r) => {
+        if (!vivo) return;
+        if (!r.ok) return setAbierta(false);
+        setDatos(await r.json());
+        setAbierta(true);
+      })
+      .catch(() => vivo && setAbierta(false));
+    return () => {
+      vivo = false;
+    };
+  }, [conClave, vista]);
+
+  useEffect(() => {
+    if (!puedeConsultar || abierta !== false) return undefined;
     let vivo = true;
     (async () => {
       try {
-        const r = await fetch(`/api/consulta?resumen=1${ejemplo ? '&demo=1' : ''}`, { headers: await cabeceras() });
+        const r = await fetch(`/api/consulta?resumen=1${vista ? '&demo=1' : ''}`, { headers: await cabeceras() });
         if (!vivo) return;
         if (r.status === 403) return setNegado(true);
         if (!r.ok) return setError(true);
@@ -77,9 +97,9 @@ function Pagina() {
     return () => {
       vivo = false;
     };
-  }, [ejemplo, puedeConsultar, uid, cabeceras]);
+  }, [vista, abierta, puedeConsultar, uid, cabeceras]);
 
-  if (cuenta.estado !== 'cargando' && (!puedeConsultar || negado)) {
+  if (abierta === false && cuenta.estado !== 'cargando' && (!puedeConsultar || negado)) {
     return (
       <section className="page-section ref">
         <div className="container">
