@@ -457,7 +457,7 @@ export default function Consulta() {
         {/* Texto de HDO (1/12/2026) */}
         <p className="cons-referentes">
           En la página{' '}
-          <Link to="/referentes-de-la-industria">
+          <Link to={persona.referentes || '/referentes-de-la-industria'}>
             <b>«Referentes de la industria»</b>
           </Link>{' '}
           podrá seguir la evolución del ejercicio y conocer sus resultados a medida que se incorporen nuevas

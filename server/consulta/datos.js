@@ -104,15 +104,19 @@ async function escribirUno(clave, { respuesta, accesos }) {
 // (HDO, 1/12/2026). La clave no está en el repositorio: en esta Mac, config.json ({ "vista": "..." }) en la carpeta de
 // la consulta; publicado, Firestore, documento consulta_config/prueba.
 let claveVista = null;
-export async function esLaVistaDePrueba(clave) {
-  if (typeof clave !== 'string' || clave.length < 12) return false;
+async function claveDeLaVista() {
   if (!claveVista || Date.now() > claveVista.hasta) {
     const valor = enVercel()
       ? ((await getFirestore(app()).collection('consulta_config').doc('prueba').get()).data()?.vista ?? null)
       : (leer('config.json')?.vista ?? null);
     claveVista = { valor, hasta: Date.now() + 5 * 60_000 };
   }
-  return Boolean(claveVista.valor) && clave === claveVista.valor;
+  return claveVista.valor;
+}
+export async function esLaVistaDePrueba(clave) {
+  if (typeof clave !== 'string' || clave.length < 12) return false;
+  const valor = await claveDeLaVista();
+  return Boolean(valor) && clave === valor;
 }
 
 /** Todos los destinatarios, con su respuesta y sus accesos: { clave: {...} }. */
@@ -139,8 +143,11 @@ function resultado(a, esElUltimo, ahora = Date.now()) {
   return esElUltimo ? 'abierto' : 'no_respondio'; // volvió a entrar antes de tiempo: aquel acceso terminó sin respuesta
 }
 
-function vista(d) {
+// `referentes`: adónde lleva el enlace del pie. A un destinatario de prueba lo lleva al modo de prueba (HDO, 1/12/2026).
+async function vista(d) {
+  const claveV = d.prueba ? await claveDeLaVista() : null;
   return {
+    referentes: `/referentes-de-la-industria${claveV ? `?vista=${claveV}` : ''}`,
     nombre: d.nombre,
     biocombustible: d.biocombustible,
     presentacion: d.presentacion || null,
@@ -163,13 +170,13 @@ export async function entrar(clave) {
   const acceso = { n: d.accesos.length + 1, inicio: new Date().toISOString(), habia: Boolean(d.respuesta), cambios: [] };
   d.accesos = [...d.accesos, acceso];
   await escribirUno(clave, d);
-  return { ...vista(d), acceso: acceso.n, vence: vence(acceso) };
+  return { ...(await vista(d)), acceso: acceso.n, vence: vence(acceso) };
 }
 
 /** Lo mismo, sin anotar un acceso (para refrescar la tabla después de guardar o al cerrarse). */
 export async function estado(clave) {
   const d = await leerUno(clave);
-  return d ? vista(d) : null;
+  return d ? await vista(d) : null;
 }
 
 const SI_NO = { si: 'Sí', no: 'No' };
@@ -247,7 +254,7 @@ export async function guardarRespuesta(clave, cuerpo) {
     d.respuesta = respuesta;
     await escribirUno(clave, d);
   }
-  return vista(d);
+  return await vista(d);
 }
 
 /**
