@@ -4,7 +4,7 @@
  * El video del ejercicio en YouTube: solo el identificador (lo que va después de "v=" o de "/shorts/").
  * Mientras esté vacío, en esta Mac se ve la copia local y en el sitio publicado no se muestra ningún video.
  */
-export const VIDEO_YOUTUBE = '';
+export const VIDEO_YOUTUBE = '4D1sC6UfBSY';
 
 /** Dónde está el video para mostrarlo: YouTube si ya se subió; si no, la copia local (solo en desarrollo). */
 export function videoDelEjercicio(clave) {
