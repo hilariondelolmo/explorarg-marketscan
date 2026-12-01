@@ -29,7 +29,7 @@ import { VOTACION } from '../../src/data/mapa-recinto.js';
 export const POSTURAS = ['sin_cambios', 'con_cambios'];
 // Los cambios que se pueden pedir (los textos, que son de HDO, están en src/pages/Consulta.jsx).
 // En los dos de licitación la persona elige además un porcentaje: de 50 a 100, de a 10.
-export const CAMBIOS = ['limite_grupo', 'limite_todas', 'reserva', 'vencimiento', 'licitacion_ni', 'licitacion_libre', 'segunda_generacion', 'condicion'];
+export const CAMBIOS = ['limite_grupo', 'limite_todas', 'reserva', 'vencimiento', 'licitacion_ni', 'licitacion_libre', 'segunda_generacion', 'condicion', 'retroactividad', 'adecuacion'];
 export const CON_PORCENTAJE = ['licitacion_ni', 'licitacion_libre'];
 const PORCENTAJES = [50, 60, 70, 80, 90, 100];
 // HDO, 1/12/2026: a quien elabora biodiésel (o representa sus intereses) y pide aprobar la ley tal como vino se le

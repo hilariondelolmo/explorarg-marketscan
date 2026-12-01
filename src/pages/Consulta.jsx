@@ -25,7 +25,7 @@ const SI_NO = [
 // Textos de HDO (1/12/2026); los segmentos se llaman reservado y libre; el último punto va textual, con "integrada o no integrada" (HDO). En los dos de licitación la persona elige el porcentaje ({pct}): de 50 a 100, de a 10.
 const LICITACION = 'Las empresas mezcladoras deberán adjudicar por licitación pública, abierta y de libre concurrencia, sin exclusiones arbitrarias, el {pct} de su demanda anual de cantidades correspondientes al segmento';
 export const CAMBIOS = [
-  ['limite_grupo', 'Igual límite de participación para la empresa independiente y para el grupo económico en su conjunto'],
+  ['limite_grupo', 'Eliminar el tope de 50.000 toneladas que afecta a las empresas elaboradoras independientes, para que el límite de participación sea efectivamente igual para las empresas elaboradoras independientes y los grupos económicos'],
   ['limite_todas', 'El límite de participación debe aplicar sobre todas las empresas, sean del segmento reservado o del segmento libre'],
   ['reserva', 'El segmento reservado debe mantenerse constante, sin reducciones'],
   ['vencimiento', 'Quitar la fecha de vencimiento de la parte reservada'],
@@ -33,6 +33,8 @@ export const CAMBIOS = [
   ['licitacion_libre', `${LICITACION} libre`],
   ['segunda_generacion', 'Incorporar biocombustible de segunda generación en ambos segmentos'],
   ['condicion', 'La condición de empresa integrada o no integrada se determina exclusivamente en función de que la materia prima que utiliza sea producida por la propia empresa o por empresas pertenecientes a grupos económicos vinculados'],
+  ['retroactividad', 'Quitar la retroactividad en la definición de Grupo Económico'],
+  ['adecuacion', 'Otorgar a los Grupos Económicos 18 meses de plazo de adecuación'],
 ];
 const PORCENTAJES = [50, 60, 70, 80, 90, 100];
 const SECTORES = ['petrolero', 'aceitero'];
