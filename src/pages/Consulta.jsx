@@ -266,7 +266,7 @@ export default function Consulta() {
   return (
     <section className="page-section cons">
       <div className="container">
-        <h1>Una pregunta que todavía nadie le hizo</h1>
+        <h1>La pregunta que todavía nadie le hizo</h1>
         {/* Texto de entrada de HDO (1/12/2026) */}
         <p className="cons-nombre">{persona.nombre}</p>
         <p className="cons-intro">
