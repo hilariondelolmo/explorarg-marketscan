@@ -98,6 +98,7 @@ function renglon({ campo, antes, despues }) {
   const de = (a, d) => (a ? `de «${a}» a «${d ?? 'sin respuesta'}»` : `«${d}»`);
   if (campo === 'postura') return `Pregunta 1: ${de(ROTULO_POSTURA[antes], ROTULO_POSTURA[despues])}`;
   if (campo === 'cambios') return `Cambios pedidos: ${despues.length ? despues.map(cambioEscrito).join('; ') : 'ninguno'}`;
+  if (campo === 'otros_cambios') return `Otros cambios que escribió: ${despues.length ? despues.map((t) => `«${t}»`).join(' ') : 'ninguno'}`;
   if (campo === 'aceptaA') return `Pregunta 2, régimen A: ${de(antes, despues)}`;
   if (campo === 'motivos') return `Motivos para aprobarla sin cambios: ${despues.length ? despues.map((m) => `«${MOTIVOS.find(([v]) => v === m)?.[1] || m}»`).join(' ') : 'ninguno'}`;
   if (campo === 'aceptaB') return `Pregunta 2, régimen B: ${de(antes, despues)}`;
@@ -128,6 +129,7 @@ export default function Consulta() {
   const [postura, setPostura] = useState(null);
   const [cambios, setCambios] = useState([]);
   const [porcentajes, setPorcentajes] = useState({});
+  const [otrosCambios, setOtrosCambios] = useState([]);
   const [aceptaA, setAceptaA] = useState(null);
   const [aceptaB, setAceptaB] = useState(null);
   const [razon, setRazon] = useState('');
@@ -164,6 +166,7 @@ export default function Consulta() {
           setPostura(datos.respuesta.postura);
           setCambios((datos.respuesta.cambios || []).filter((c) => CAMBIOS.some(([v]) => v === c)));
           setPorcentajes(datos.respuesta.porcentajes || {});
+          setOtrosCambios(datos.respuesta.otrosCambios || []);
           setAceptaA(datos.respuesta.aceptaA || null);
           setAceptaB(datos.respuesta.aceptaB || null);
           setRazon(datos.respuesta.razon || '');
@@ -211,7 +214,7 @@ export default function Consulta() {
       const r = await fetch('/api/consulta', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clave, accion: 'guardar', acceso: persona.acceso, postura, cambios, porcentajes: { licitacion_ni: PORCENTAJES[0], licitacion_libre: PORCENTAJES[0], ...porcentajes }, aceptaA, aceptaB, razon, texto, motivos, razones, tildadas, senadores, sector }),
+        body: JSON.stringify({ clave, accion: 'guardar', acceso: persona.acceso, postura, cambios, porcentajes: { licitacion_ni: PORCENTAJES[0], licitacion_libre: PORCENTAJES[0], ...porcentajes }, aceptaA, aceptaB, razon, texto, otrosCambios, motivos, razones, tildadas, senadores, sector }),
       });
       const datos = await r.json().catch(() => ({}));
       if (r.status === 410) return cerrar();
@@ -219,6 +222,7 @@ export default function Consulta() {
       setPersona((p) => ({ ...p, accesos: datos.accesos }));
       setCambios(datos.respuesta.cambios);
       setPorcentajes(datos.respuesta.porcentajes || {});
+      setOtrosCambios(datos.respuesta.otrosCambios || []);
       setGuardada(datos.respuesta.guardada);
       setVence(null); // ya respondió: la página no se cierra
       setTocada(false);
@@ -396,7 +400,7 @@ export default function Consulta() {
               {pideCambios && (
                 <div className="cons-sub">
                   <p className="cons-rotulo chico">¿Qué cambios? Puede elegir más de uno.</p>
-                  <Desplegable opciones={CAMBIOS} elegidas={cambios} onChange={tocar(setCambios)} porcentajes={porcentajes} onPorcentaje={tocar(setPorcentajes)} vacio="Elegir cambios" />
+                  <Desplegable opciones={CAMBIOS} elegidas={cambios} onChange={tocar(setCambios)} porcentajes={porcentajes} onPorcentaje={tocar(setPorcentajes)} otros={otrosCambios} onOtros={tocar(setOtrosCambios)} vacio="Elegir cambios" />
                 </div>
               )}
             </fieldset>
@@ -523,8 +527,16 @@ function Accesos({ accesos }) {
 }
 
 // Una celda que se despliega, con casillas: se puede tildar más de una
-function Desplegable({ opciones, elegidas, onChange, porcentajes, onPorcentaje, vacio }) {
+function Desplegable({ opciones, elegidas, onChange, porcentajes, onPorcentaje, otros, onOtros, vacio }) {
   const [abierto, setAbierto] = useState(false);
+  const [nuevo, setNuevo] = useState('');
+  // otro cambio, escrito por la persona: de a uno por vez
+  const agregar = () => {
+    const t = nuevo.trim();
+    if (!t) return;
+    if (!otros.includes(t)) onOtros([...otros, t]);
+    setNuevo('');
+  };
   const caja = useRef(null);
   useEffect(() => {
     if (!abierto) return undefined;
@@ -538,6 +550,7 @@ function Desplegable({ opciones, elegidas, onChange, porcentajes, onPorcentaje, 
     };
   }, [abierto]);
   const tildadas = opciones.filter(([v]) => elegidas.includes(v));
+  const total = tildadas.length + otros.length;
   const alternar = (valor) => onChange(opciones.map(([v]) => v).filter((v) => (v === valor ? !elegidas.includes(v) : elegidas.includes(v))));
   // el porcentaje se elige dentro de la frase y arranca en 50% (HDO); al elegirlo, el cambio queda tildado
   const elegirPct = (valor, pct) => {
@@ -564,7 +577,7 @@ function Desplegable({ opciones, elegidas, onChange, porcentajes, onPorcentaje, 
   return (
     <div className="cons-desp" ref={caja}>
       <button type="button" className={`cons-desp-boton${abierto ? ' abierto' : ''}`} aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
-        <span>{tildadas.length ? `${tildadas.length} ${tildadas.length === 1 ? 'cambio elegido' : 'cambios elegidos'}` : vacio}</span>
+        <span>{total ? `${total} ${total === 1 ? 'cambio elegido' : 'cambios elegidos'}` : vacio}</span>
         <i aria-hidden="true" />
       </button>
       {abierto && (
@@ -576,12 +589,41 @@ function Desplegable({ opciones, elegidas, onChange, porcentajes, onPorcentaje, 
               {rotulo.includes('{pct}') ? <span>{frase(valor, rotulo)}</span> : <label htmlFor={`cons-c-${valor}`}>{rotulo}</label>}
             </div>
           ))}
+          <div className="cons-desp-otro">
+            <label htmlFor="cons-otro">Otro cambio (de a uno por vez):</label>
+            <div>
+              <input
+                id="cons-otro"
+                type="text"
+                maxLength={400}
+                value={nuevo}
+                placeholder="Escriba el cambio y toque Agregar"
+                onChange={(e) => setNuevo(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  agregar();
+                }}
+              />
+              <button type="button" onClick={agregar} disabled={!nuevo.trim() || otros.length >= 12}>
+                Agregar
+              </button>
+            </div>
+          </div>
         </div>
       )}
-      {tildadas.length > 0 && (
+      {total > 0 && (
         <ul className="cons-desp-lista">
-          {tildadas.map(([valor, rotulo]) => (
+          {tildadas.map(([valor]) => (
             <li key={valor}>{cambioEscrito({ clave: valor, pct: porcentajes[valor] })}</li>
+          ))}
+          {otros.map((t) => (
+            <li key={t} className="propio">
+              {t}{' '}
+              <button type="button" aria-label={`Quitar: ${t}`} title="Quitar" onClick={() => onOtros(otros.filter((x) => x !== t))}>
+                quitar
+              </button>
+            </li>
           ))}
         </ul>
       )}

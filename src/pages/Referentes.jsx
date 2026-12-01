@@ -318,13 +318,18 @@ function Ficha({ p }) {
       <dd>{BIO[p.biocombustible]}</dd>
       <dt>Pregunta 1</dt>
       <dd>{p.postura === 'sin_cambios' ? 'Pediría aprobarla tal como vino.' : 'Propondría cambios.'}</dd>
-      {p.cambios?.length > 0 && (
+      {(p.cambios?.length > 0 || p.otrosCambios?.length > 0) && (
         <>
           <dt>Cambios que pide</dt>
           <dd>
             <ul>
-              {p.cambios.map((c) => (
+              {(p.cambios || []).map((c) => (
                 <li key={c}>{cambioEscrito(p, c)}</li>
+              ))}
+              {(p.otrosCambios || []).map((t) => (
+                <li key={t}>
+                  <q>{t}</q>
+                </li>
               ))}
             </ul>
           </dd>

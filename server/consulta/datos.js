@@ -45,6 +45,8 @@ export const RAZONES_HECHAS = {
 // cambiarían de opinión; quien tilda el del sector elige cuál (petrolero o aceitero).
 export const SECTORES = ['petrolero', 'aceitero'];
 const MAX_TEXTO = 4000;
+const MAX_OTRO = 400; // largo de cada cambio que escribe la persona
+const MAX_OTROS = 12; // cuántos puede agregar
 const MINUTOS_POR_DEFECTO = 20;
 
 export class SinConsulta extends Error {}
@@ -188,6 +190,7 @@ function diferencias(antes, ahora) {
   // cada cambio pedido, con su porcentaje si lo lleva
   const pedidos = (r) => (r.cambios || []).map((c) => ({ clave: c, pct: r.porcentajes?.[c] ?? null }));
   if (JSON.stringify(pedidos(a)) !== JSON.stringify(pedidos(ahora))) d.push({ campo: 'cambios', antes: pedidos(a), despues: pedidos(ahora) });
+  if (JSON.stringify(a.otrosCambios || []) !== JSON.stringify(ahora.otrosCambios)) d.push({ campo: 'otros_cambios', antes: a.otrosCambios || [], despues: ahora.otrosCambios });
   for (const campo of ['aceptaA', 'aceptaB']) {
     if ((a[campo] ?? null) !== ahora[campo]) d.push({ campo, antes: a[campo] ? SI_NO[a[campo]] : null, despues: ahora[campo] ? SI_NO[ahora[campo]] : null });
   }
@@ -221,6 +224,11 @@ export async function guardarRespuesta(clave, cuerpo) {
   if (limite && new Date(limite).getTime() <= Date.now()) throw new AccesoCerrado('La página se cerró porque pasó el tiempo. Para responder, volvé a abrir el enlace.');
 
   const cambios = postura === 'con_cambios' && Array.isArray(cuerpo.cambios) ? CAMBIOS.filter((c) => cuerpo.cambios.includes(c)) : [];
+  // HDO, 1/12/2026: además de los de la lista, la persona puede escribir otros cambios, de a uno
+  const otrosCambios =
+    postura === 'con_cambios' && Array.isArray(cuerpo.otrosCambios)
+      ? [...new Set(cuerpo.otrosCambios.map((t) => String(t ?? '').slice(0, MAX_OTRO).trim()).filter(Boolean))].slice(0, MAX_OTROS)
+      : [];
   const porcentajes = {};
   for (const c of cambios.filter((x) => CON_PORCENTAJE.includes(x))) {
     const pct = Number(cuerpo.porcentajes?.[c]);
@@ -246,7 +254,7 @@ export async function guardarRespuesta(clave, cuerpo) {
   const enCae = tildadas.cae || [];
   const senadores = enCae.includes('senado_rechaza') && Array.isArray(cuerpo.senadores) ? VOTACION.favor.filter((id) => cuerpo.senadores.includes(id)) : [];
   const sector = enCae.includes('sector') ? (SECTORES.includes(cuerpo.sector) ? cuerpo.sector : SECTORES[0]) : null;
-  const respuesta = { postura, motivos, tildadas, senadores, sector, razones, cambios, porcentajes, aceptaA, aceptaB, razon, texto, guardada: hora };
+  const respuesta = { postura, motivos, tildadas, senadores, sector, razones, cambios, otrosCambios, porcentajes, aceptaA, aceptaB, razon, texto, guardada: hora };
 
   const detalle = diferencias(d.respuesta, respuesta);
   if (detalle.length) {

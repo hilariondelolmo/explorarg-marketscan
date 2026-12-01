@@ -429,3 +429,53 @@
   grid-template-columns: minmax(0, 1fr);
   max-width: 860px;
 }
+
+/* otro cambio, escrito por la persona */
+.cons .cons-desp-otro {
+  border-top: 1px solid var(--rule-soft);
+  margin-top: 0.3rem;
+  padding: 0.6rem 0.6rem 0.4rem;
+}
+.cons .cons-desp-otro label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+.cons .cons-desp-otro > div {
+  display: flex;
+  gap: 0.5rem;
+}
+.cons .cons-desp-otro input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+.cons .cons-desp-otro button {
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent-exp);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cons .cons-desp-otro button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.cons .cons-desp-lista li.propio button {
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0 0.2rem;
+}
