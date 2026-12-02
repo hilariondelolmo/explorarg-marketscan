@@ -445,6 +445,18 @@
   flex: 1;
   min-width: 0;
 }
+/* De dónde salió la foto: autor y licencia, o el video oficial */
+.pos .pos-foto-credito {
+  margin-top: 12px;
+  font-size: 0.72rem;
+  color: var(--ink-2);
+  opacity: 0.8;
+}
+.pos .pos-foto-credito a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .pos .pos-sello {
   display: inline-block;
   padding: 3px 12px;

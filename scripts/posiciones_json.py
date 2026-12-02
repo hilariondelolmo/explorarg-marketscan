@@ -12,11 +12,13 @@ Tres fuentes, las tres fuera del repositorio salvo la última:
   2. El relevamiento de declaraciones (Markdown del informe): de sus tablas por actor salen las
      declaraciones de cada persona, tal como están escritas ahí.
   3. src/data/dicho_dato.json: los episodios de Del dicho al dato de quien los tiene (ya es público).
+Y las caras: si al lado del contenido hay caras/<id>.jpg (208 px), la foto viaja dentro de los datos, con su crédito
+(caras/creditos.json: de dónde salió cada una, autor y licencia). Tampoco están en el repositorio.
 
 Uso: python3 scripts/posiciones_json.py [ruta_del_informe.md]
 No inventa texto: corta si una persona no tiene declaraciones en el informe o si su frase no está textual.
 """
-import datetime, json, os, re, runpy, sys
+import base64, datetime, json, os, re, runpy, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CONTENIDO = os.environ.get("POSICIONES_CONTENIDO") or os.path.expanduser("~/Explora_projects/_fuentes/posiciones/contenido.py")
@@ -25,6 +27,16 @@ DICHO_DATO = os.path.join(REPO, "src", "data", "dicho_dato.json")
 CARPETA = os.environ.get("RESERVADA_CARPETA") or os.path.expanduser("~/.cache/explorarg/reservada")
 SALIDA = os.path.join(CARPETA, "posiciones.json")
 PERIODO = "17/9/2026 al 29/11/2026"
+CARAS = os.path.join(os.path.dirname(CONTENIDO), "caras")
+
+
+def credito(c):
+    """El renglón de crédito de una foto, como se lee en la página de la persona."""
+    if c.get("fuente") == "Wikimedia Commons":
+        return "Foto: " + ", ".join(x for x in (c.get("autor"), c.get("licencia")) if x) + ", vía Wikimedia Commons"
+    if c.get("licencia") == "cuadro del video":          # la persona hablando, en el video oficial de la reunión
+        return "Foto: cuadro del " + c["fuente"][0].lower() + c["fuente"][1:] + ", " + c["detalle"]
+    return "Foto: " + ", ".join(x for x in (c.get("fuente"), c.get("detalle")) if x)
 
 
 def tablas_del_informe(ruta):
@@ -70,6 +82,7 @@ def main():
         raise SystemExit("hay ids repetidos")
     sectores, posturas, varas = {s["id"] for s in SECTORES}, {p["id"] for p in POSTURAS}, {v["id"] for v in VARA}
     todo = "\n".join(c for t in tablas for f in t[1:] for c in f)
+    creditos = json.load(open(os.path.join(CARAS, "creditos.json"), encoding="utf-8")) if os.path.exists(os.path.join(CARAS, "creditos.json")) else {}
     personas = []
     for p in PERSONAS:
         if p["sector"] not in sectores or p["postura"] not in posturas:
@@ -89,6 +102,12 @@ def main():
             raise SystemExit("la frase no está textual en el informe: " + p["id"])
         q = {k: v for k, v in p.items() if k not in ("match", "dicho")}
         q["corto"] = CORTOS.get(p["id"], p["nombre"].split()[-1])       # el rótulo debajo de cada burbuja
+        cara = os.path.join(CARAS, p["id"] + ".jpg")
+        if os.path.exists(cara):
+            if p["id"] not in creditos:
+                raise SystemExit("hay una cara sin crédito: " + p["id"])
+            q["foto"] = "data:image/jpeg;base64," + base64.b64encode(open(cara, "rb").read()).decode("ascii")
+            q["fotoCredito"] = {"texto": credito(creditos[p["id"]]), "url": creditos[p["id"]].get("pagina")}
         q["declaraciones"] = decl
         q["dichoDato"] = ([{"n": e["n"], "cita": e["cita"], "sello": e["sello"]} for e in dd["episodios"] if e["orador"] == p["dicho"]]
                           if p["dicho"] else [])
@@ -109,7 +128,9 @@ def main():
     json.dump(salida, open(SALIDA, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("escrito", SALIDA, "| personas:", len(personas), "| por postura:", por,
           "| declaraciones:", sum(len(p["declaraciones"]) for p in personas),
-          "| con frase:", sum(1 for p in personas if p["frase"]), "| con preguntas propias:", sum(1 for p in personas if p["preguntas"]))
+          "| con frase:", sum(1 for p in personas if p["frase"]), "| con preguntas propias:", sum(1 for p in personas if p["preguntas"]),
+          "| con cara:", sum(1 for p in personas if p.get("foto")), "| sin cara:", ", ".join(p["id"] for p in personas if not p.get("foto")) or "ninguna",
+          "| KB:", os.path.getsize(SALIDA) // 1024)
 
 
 if __name__ == "__main__":

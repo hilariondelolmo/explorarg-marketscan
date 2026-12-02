@@ -202,6 +202,13 @@ function Persona({ datos, p, base }) {
                   <footer>{p.frase.fuente}</footer>
                 </blockquote>
               )}
+              {p.fotoCredito && (
+                <p className="pos-foto-credito">
+                  {p.fotoCredito.url
+                    ? <a href={p.fotoCredito.url} target="_blank" rel="noopener noreferrer">{p.fotoCredito.texto}</a>
+                    : p.fotoCredito.texto}
+                </p>
+              )}
             </div>
           </section>
 
