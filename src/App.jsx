@@ -30,6 +30,7 @@ const ExportGrafico = lazy(() => import('./pages/ExportGrafico.jsx'));
 const CincoMinutos = lazy(() => import('./pages/CincoMinutos.jsx'));
 const QueSeJuegaDiputados = lazy(() => import('./pages/QueSeJuegaDiputados.jsx'));
 const LeyBiocombustiblesVara = lazy(() => import('./pages/LeyBiocombustiblesVara.jsx'));
+const DictamenMinoria = lazy(() => import('./pages/DictamenMinoria.jsx'));
 const CeprebRepartir = lazy(() => import('./pages/CeprebRepartir.jsx'));
 const RelacionPrecioAceite = lazy(() => import('./pages/RelacionPrecioAceite.jsx'));
 const DichoDato = lazy(() => import('./pages/DichoDato.jsx'));
@@ -80,6 +81,7 @@ export default function App() {
           <Route path="/que-se-juega-en-diputados-texto" element={<QueSeJuegaDiputados />} />
           <Route path="/que-se-juega-en-diputados-esquemas" element={<Navigate to="/que-se-juega-en-diputados" replace />} />
           <Route path="/ley-biocombustibles-propia-vara" element={<LeyBiocombustiblesVara />} />
+          <Route path="/dictamen-de-minoria" element={<DictamenMinoria />} />
           <Route path="/respuesta-documento-cepreb" element={<CeprebRepartir />} />
           <Route path="/relacion-precio-aceite" element={<RelacionPrecioAceite />} />
           <Route path="/del-dicho-al-dato/:n?" element={<DichoDato />} />

@@ -55,6 +55,7 @@
     { "ruta": "/cinco-minutos", "titulo": "Lo que no entra en 5 minutos" },
     { "ruta": "/que-se-juega-en-diputados", "titulo": "Biodiésel: qué se discute\ny qué se juega en Diputados" },
     { "ruta": "/ley-biocombustibles-propia-vara", "titulo": "Ley de biocombustibles\nEl proyecto medido contra su propia vara" },
+    { "ruta": "/dictamen-de-minoria", "titulo": "El dictamen de minoría,\nargumento por argumento", "descripcion": "El dictamen de minoría de Diputados mantiene el tope de 50.000 t solo para la empresa no integrada independiente y les da 18 meses a los grupos económicos. Sus ocho argumentos, uno por uno, con el texto y los datos." },
     { "ruta": "/respuesta-documento-cepreb", "titulo": "Ley de biocombustibles\n¿Nuevamente repartir o finalmente competir?" },
     { "ruta": "/relacion-precio-aceite", "titulo": "Relación del precio del aceite" },
     { "ruta": "/del-dicho-al-dato", "titulo": "Del dicho al dato" },

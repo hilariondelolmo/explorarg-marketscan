@@ -22,6 +22,8 @@ export const PAGINAS_SENADORES = [
 export const PAGINAS_DIPUTADOS = [
   { id: 'que-se-juega', label: 'Qué se discute y qué se juega en Diputados', to: '/que-se-juega-en-diputados' },
   { id: 'propia-vara', label: 'Ley de biocombustibles - El proyecto medido contra su propia vara', to: '/ley-biocombustibles-propia-vara' },
+  // El informe del dictamen de minoría de Diputados del 2/12/2026, argumento por argumento (HDO, 4/12/2026)
+  { id: 'dictamen-minoria', label: 'El dictamen de minoría, argumento por argumento', to: '/dictamen-de-minoria' },
   { id: 'mapa-diputados', label: 'Mapa de Diputados', to: '/mapa-diputados' },
 ];
 

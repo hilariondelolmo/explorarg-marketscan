@@ -1,0 +1,185 @@
+{
+ "_": "Generado por scripts/dictamen_minoria_json.py desde hechos.json, situacion_2026_11_19.json y empresas.json. No editar a mano.",
+ "corte_datos": "septiembre de 2026",
+ "ventana": {
+  "desde": "2025-10",
+  "hasta": "2026-09"
+ },
+ "tope": 50000,
+ "periodos": [
+  {
+   "id": "anio1",
+   "rotulo": "Primer año",
+   "cuando": "con el corte de 7,5%",
+   "reservado": 7.5,
+   "segmento": 922721,
+   "grupo": 92272,
+   "independiente": 50000,
+   "saca": 42272,
+   "permitido": 728816,
+   "saldo": -193905
+  },
+  {
+   "id": "2028",
+   "rotulo": "Hasta 2028",
+   "cuando": "desde el corte de 10% hasta el 31/12/2028",
+   "reservado": 6.5,
+   "segmento": 799692,
+   "grupo": 79969,
+   "independiente": 50000,
+   "saca": 29969,
+   "permitido": 691908,
+   "saldo": -107784
+  },
+  {
+   "id": "2029",
+   "rotulo": "2029",
+   "cuando": "durante 2029",
+   "reservado": 5.5,
+   "segmento": 676662,
+   "grupo": 67666,
+   "independiente": 50000,
+   "saca": 17666,
+   "permitido": 654999,
+   "saldo": -21664
+  },
+  {
+   "id": "2030",
+   "rotulo": "De 2030 al fin de la ley",
+   "cuando": "desde el 1/1/2030 y hasta el fin de la vigencia",
+   "reservado": 5.0,
+   "segmento": 615148,
+   "grupo": 61515,
+   "independiente": 50000,
+   "saca": 11515,
+   "permitido": 636544,
+   "saldo": 21397
+  }
+ ],
+ "media_sancion_2031": {
+  "reservado": 4.0,
+  "segmento": 492118,
+  "grupo": 49212
+ },
+ "adecuacion": {
+  "grupo": "Grupo Bahía Energía (Bojanich)",
+  "sociedades": 8,
+  "capacidad": 348000,
+  "ventas12": 230430,
+  "limite_grupo": 92272,
+  "pct_grupo": 37.7,
+  "pct_independiente": 5.4,
+  "demas": 652000,
+  "oferta_total": 1000000,
+  "solo_el_grupo": 270721,
+  "solo_el_grupo_13_18": 147692
+ },
+ "grupos": [
+  {
+   "nombre": "Grupo Bahía Energía (Bojanich)",
+   "sociedades": 8,
+   "capacidad": 348000
+  },
+  {
+   "nombre": "Grupo Rosario Bio",
+   "sociedades": 2,
+   "capacidad": 100000
+  },
+  {
+   "nombre": "Grupo Cremer",
+   "sociedades": 2,
+   "capacidad": 100000
+  },
+  {
+   "nombre": "Grupo Bolzan",
+   "sociedades": 2,
+   "capacidad": 60800
+  }
+ ],
+ "sociedades_en_grupos": 14,
+ "no_integradas": 24,
+ "buenos_aires": {
+  "empresas_pais": 25,
+  "empresas": [
+   {
+    "nombre": "Aripar",
+    "del_grupo": false,
+    "cupo": 43083,
+    "ventas": 32420
+   },
+   {
+    "nombre": "Bio Ramallo",
+    "del_grupo": true,
+    "cupo": 43083,
+    "ventas": 42363
+   },
+   {
+    "nombre": "Biobahía",
+    "del_grupo": true,
+    "cupo": 43083,
+    "ventas": 35241
+   },
+   {
+    "nombre": "Biobin",
+    "del_grupo": true,
+    "cupo": 43083,
+    "ventas": 38189
+   },
+   {
+    "nombre": "AOM",
+    "del_grupo": false,
+    "cupo": 41369,
+    "ventas": 33595
+   },
+   {
+    "nombre": "Biobal Energy",
+    "del_grupo": true,
+    "cupo": 20991,
+    "ventas": 20498
+   },
+   {
+    "nombre": "Biocorba",
+    "del_grupo": true,
+    "cupo": 20991,
+    "ventas": 21022
+   },
+   {
+    "nombre": "Refinar Bio",
+    "del_grupo": true,
+    "cupo": 20991,
+    "ventas": 20764
+   },
+   {
+    "nombre": "Colalao del Valle",
+    "del_grupo": true,
+    "cupo": 15521,
+    "ventas": 14883
+   },
+   {
+    "nombre": "Agro M y G",
+    "del_grupo": false,
+    "cupo": 6034,
+    "ventas": 5706
+   }
+  ],
+  "cupo": 298229,
+  "pct_del_pais": 34.9,
+  "del_grupo": 7,
+  "cupo_del_grupo": 207743,
+  "pct_del_grupo": 69.7
+ },
+ "tres": [
+  {
+   "nombre": "Explora",
+   "provincia": "Santa Fe"
+  },
+  {
+   "nombre": "Unitec Bio",
+   "provincia": "Santa Fe"
+  },
+  {
+   "nombre": "Diaser",
+   "provincia": "San Luis"
+  }
+ ]
+}

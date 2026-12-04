@@ -582,6 +582,7 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     dashboard: 'los mismos números de mercado.json y empresas.json, ya agregados para la portada',
     diputados_corte_anual: 'corte anual, ya cubierto por corte.json',
     dicho_dato_art39: 'planilla del artículo 39 (topes de la media sanción): la usa el Polígrafo',
+    dictamen_minoria: 'las cuentas del dictamen de minoría de Diputados (/dictamen-de-minoria): salen de situacion_2026_11_19.json y de empresas.json, que el Analista ya usa',
     plantas_aceite: 'plantas aceiteras: ubicación y capacidad (mapa de plantas)',
     refinerias: 'refinerías: ubicación (mapa de plantas)',
   };
