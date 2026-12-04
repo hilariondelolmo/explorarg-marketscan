@@ -7,6 +7,8 @@ cada una una clave al azar, que es su enlace (explorarg.com/ejercicio/<clave>). 
   ~/.cache/explorarg/consulta/destinatarios.json   la lista (la lee el sitio local; publicada la sube consulta_subir.mjs)
   <carpeta>/<nombre>.xlsx                          la tabla para HDO: nombre, cargo, biocombustible y enlace
 
+A quien no está en ese relevamiento se lo suma en ~/.cache/explorarg/consulta/extras.json (nombre, cargo y sector).
+
 Volver a correrlo NO cambia las claves ya dadas (un enlace enviado sigue valiendo): solo agrega a quien falte.
 El biocombustible de cada uno es una propuesta: por su sector o por su provincia; el que queda "a definir" lo decide HDO
 (se corrige en la columna de la planilla y se vuelve a correr con --leer <planilla>).
@@ -48,6 +50,12 @@ def main():
     from openpyxl.styles import Alignment, Font, PatternFill
 
     personas = json.loads((CACHE / "reservada" / "posiciones.json").read_text())["personas"]
+    # Los que HDO suma a mano y no están en el relevamiento: extras.json, al lado de la lista (fuera del repositorio),
+    # con nombre, cargo y sector de cada uno
+    extras = LISTA.parent / "extras.json"
+    if extras.exists():
+        ya = {p["nombre"] for p in personas}
+        personas = personas + [p for p in json.loads(extras.read_text()) if p["nombre"] not in ya]
     lista = json.loads(LISTA.read_text()) if LISTA.exists() else {}
     por_nombre = {v["nombre"]: k for k, v in lista.items() if not v.get("prueba")}
 
