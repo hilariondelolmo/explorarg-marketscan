@@ -640,3 +640,42 @@
 .ref .ref-tabla tr.sin_abrir td {
   color: #7a8599;
 }
+
+/* La segunda consulta, por el enlace privado (4/12/2026) */
+.ref .ref-escritos {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+.ref .ref-escritos li {
+  padding: 0.35rem 0 0.35rem 0.8rem;
+  border-left: 3px solid var(--rule);
+  margin-bottom: 0.35rem;
+}
+.ref .ref-cruce th:not(:first-child),
+.ref .ref-cruce td:not(:first-child) {
+  text-align: center;
+  width: 7.5rem;
+}
+.ref .ref-cruce th b {
+  display: block;
+  font-size: 1.1rem;
+}
+.ref .ref-cruce td.hay {
+  font-weight: 700;
+  font-size: 1rem;
+}
+/* en el cruce el texto de la solución es largo: tiene que partirse para que las columnas de los dictámenes entren */
+.ref .ref-cruce table {
+  table-layout: fixed;
+}
+.ref .ref-cruce th,
+.ref .ref-cruce td {
+  white-space: normal;
+}
+.ref .ref-cruce th:first-child,
+.ref .ref-cruce td:first-child {
+  width: auto;
+}

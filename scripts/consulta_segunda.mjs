@@ -5,14 +5,19 @@
 //   node scripts/consulta_segunda.mjs            simulacro: dice cómo está y a cuántos alcanza, no toca nada
 //   node scripts/consulta_segunda.mjs --abrir    la abre a todos los destinatarios
 //   node scripts/consulta_segunda.mjs --cerrar   la deja otra vez solo para los de prueba
+//   node scripts/consulta_segunda.mjs --enlace   muestra el enlace privado de los resultados (si no existe la clave, la crea)
 //
 // Lo corre HDO (o Claude con su orden): escribe en la base de producción (Firestore, documento
 // consulta_config/prueba, campo `segunda`) y en la configuración de esta Mac (config.json en la carpeta de la
 // consulta), para que el sitio local se comporte igual. No toca respuestas ni accesos.
+// Al abrir anota además cuándo (`segunda_desde`): los resultados cuentan desde ahí quién entró y no respondió.
+// Los resultados de la segunda consulta se ven, por ahora, solo con un enlace privado (HDO, 4/12/2026): la clave al
+// azar va en el campo `resultados2` de la misma configuración, nunca en el repositorio.
 // El sitio publicado tarda hasta cinco minutos en tomar el cambio (guarda la configuración en memoria ese tiempo).
 // Ojo: para quien ve la segunda consulta, la respuesta a la primera queda fija (server/consulta/datos.js).
 // Necesita la llave del servidor en ~/.cache/explorarg/firebase-servicio.json y el proyecto en .env.local.
 
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,8 +34,9 @@ if (existsSync(envLocal)) {
 
 const abrir = process.argv.includes('--abrir');
 const cerrar = process.argv.includes('--cerrar');
-if (abrir && cerrar) {
-  console.error('Es --abrir o --cerrar, no las dos.');
+const enlace = process.argv.includes('--enlace');
+if (abrir + cerrar + enlace > 1) {
+  console.error('Es --abrir, --cerrar o --enlace: de a una.');
   process.exit(1);
 }
 const { getFirestore } = await import('firebase-admin/firestore');
@@ -43,26 +49,43 @@ if (estadoCuentas() !== 'real' || !hayLlave()) {
 }
 const base = getFirestore(app());
 const config = base.collection('consulta_config').doc('prueba');
-const actual = ((await config.get()).data() ?? {}).segunda ?? null;
+const foto = await config.get();
+const guardado = foto.data() ?? {};
+const actual = guardado.segunda ?? null;
 const docs = (await base.collection(COLECCION).get()).docs.map((d) => d.data());
 const reales = docs.filter((d) => !d.prueba);
 const rotulo = (v) => (v === 'todos' ? 'abierta a todos' : 'solo para los destinatarios de prueba');
 
-console.log(`Segunda consulta → Firestore (${proyecto() || 'sin proyecto'})${abrir || cerrar ? '' : '  [simulacro]'}`);
+console.log(`Segunda consulta → Firestore (${proyecto() || 'sin proyecto'})${abrir || cerrar || enlace ? '' : '  [simulacro]'}`);
 console.log(`  hoy: ${rotulo(actual)}`);
 console.log(`  destinatarios en la base: ${docs.length} (${reales.length} reales y ${docs.length - reales.length} de prueba)`);
 console.log(`  reales que respondieron la primera consulta: ${reales.filter((d) => d.respuesta).length} (su respuesta queda fija al abrir)`);
 console.log(`  reales que ya respondieron la segunda: ${reales.filter((d) => d.respuesta2).length}`);
-if (!abrir && !cerrar) process.exit(0);
+console.log(`  abierta a todos desde: ${guardado.segunda_desde ?? 'sin anotar'} | enlace privado de resultados: ${guardado.resultados2 ? 'tiene clave' : 'sin clave'}`);
+if (!abrir && !cerrar && !enlace) process.exit(0);
 
-const valor = abrir ? 'todos' : 'prueba';
-await config.set({ segunda: valor }, { merge: true }); // merge: las claves de la vista de prueba y del estado no se tocan
-console.log(`  ahora: ${rotulo(valor)} (el sitio publicado lo toma en no más de cinco minutos)`);
+const cambios = {};
+if (abrir || cerrar) {
+  cambios.segunda = abrir ? 'todos' : 'prueba';
+  if (abrir && actual !== 'todos') cambios.segunda_desde = new Date().toISOString();
+} else {
+  if (!guardado.resultados2) cambios.resultados2 = randomBytes(24).toString('base64url');
+  // si se abrió antes de que este script anotara la fecha, vale la de la última escritura de la configuración (fue la apertura)
+  if (actual === 'todos' && !guardado.segunda_desde) cambios.segunda_desde = foto.updateTime.toDate().toISOString();
+}
+if (Object.keys(cambios).length) await config.set(cambios, { merge: true }); // merge: las demás claves de la configuración no se tocan
+if (abrir || cerrar) console.log(`  ahora: ${rotulo(cambios.segunda)} (el sitio publicado lo toma en no más de cinco minutos)`);
+if (cambios.segunda_desde) console.log(`  abierta a todos desde: ${cambios.segunda_desde}`);
 
 // la configuración de esta Mac, para que el sitio local haga lo mismo
 const local = path.join(process.env.CONSULTA_CARPETA || path.join(os.homedir(), '.cache', 'explorarg', 'consulta'), 'config.json');
-if (existsSync(local)) {
-  writeFileSync(local, JSON.stringify({ ...JSON.parse(readFileSync(local, 'utf8')), segunda: valor }, null, 2));
+if (existsSync(local) && Object.keys(cambios).length) {
+  writeFileSync(local, JSON.stringify({ ...JSON.parse(readFileSync(local, 'utf8')), ...cambios }, null, 2));
   console.log('  y en esta Mac (config.json de la carpeta de la consulta)');
+}
+if (enlace) {
+  const clave = guardado.resultados2 ?? cambios.resultados2;
+  console.log(`  ${cambios.resultados2 ? 'clave nueva creada' : 'la clave ya existía'}. Resultados de la segunda consulta (enlace privado):`);
+  console.log(`  https://www.explorarg.com/referentes-de-la-industria?segunda=${clave}`);
 }
 process.exit(0);

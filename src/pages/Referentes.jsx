@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SENADORES } from '../data/mapa-recinto.js';
 import { CAMBIOS, MOTIVOS, RAZONES_HECHAS, Video } from './Consulta.jsx';
-import { videoDelEjercicio } from '../lib/consulta.js';
+import { videoDeLaSegunda, videoDelEjercicio } from '../lib/consulta.js';
+import { PREGUNTAS2, elegida } from '../lib/consulta2.js';
 import './Page.css';
 import './Referentes.css';
 
@@ -11,6 +12,9 @@ import './Referentes.css';
 // se están procesando. Desde el 1/12/2026 la puede ver cualquiera (antes, solo suscriptores) y está en el menú.
 // `?vista=...` la muestra armada con personas inventadas (modo de prueba).
 // Los textos son un borrador: los define HDO.
+// `?segunda=<clave al azar>` (4/12/2026): los resultados de la segunda consulta, «La ley obliga a un corte, pero prohíbe que
+// se cumpla». HDO: "primero en un enlace privado, como antes": esta página sigue mostrando la primera consulta y la segunda
+// se ve solo con ese enlace (ResultadosSegunda, más abajo).
 
 const BIO = { biodiesel: 'Biodiésel', bioetanol: 'Bioetanol' };
 const CUADRANTES = [
@@ -31,6 +35,13 @@ const cambioEscrito = (p, c) => CAMBIOS.find(([v]) => v === c)[1].replace('{pct}
 const cambioCorto = (c) => CAMBIOS.find(([v]) => v === c)[1].replace('el {pct}', 'un porcentaje');
 
 export default function Referentes() {
+  const [parametros] = useSearchParams();
+  const segunda = parametros.get('segunda');
+  return segunda ? <ResultadosSegunda clave={segunda} demo={Boolean(parametros.get('demo'))} /> : <Primera />;
+}
+
+// Los resultados de la primera consulta, «El ejercicio»: lo que ve cualquiera
+function Primera() {
   const [parametros] = useSearchParams();
   // ?vista=<lo que sea>: el modo de prueba, con personas inventadas (los enlaces de prueba ya repartidos siguen andando)
   // ?estado=<clave al azar>: el estado actual del ejercicio, sin esperar el mínimo y con el seguimiento (solo por enlace)
@@ -252,18 +263,18 @@ const ORDEN = ['respondio', 'abierto', 'no_respondio', 'sin_abrir'];
 const fechaCorta = (iso) => (iso ? new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '-');
 
 // Solo en el estado actual: los invitados uno por uno, con lo que hizo cada uno hasta ahora
-function Seguimiento({ filas }) {
+function Seguimiento({ filas, rotulos = SITUACIONES, nota = 'Qué hizo hasta ahora cada invitado con su enlace. Tocá una situación para ver solo esas personas.' }) {
   const [filtro, setFiltro] = useState('todos');
   const cuantos = (s) => filas.filter((f) => f.situacion === s).length;
   const lista = filas
     .filter((f) => filtro === 'todos' || f.situacion === filtro)
     .sort((a, b) => ORDEN.indexOf(a.situacion) - ORDEN.indexOf(b.situacion) || (b.ultimo || '').localeCompare(a.ultimo || '') || a.nombre.localeCompare(b.nombre, 'es'));
   return (
-    <Seccion titulo="Seguimiento, persona por persona" nota="Qué hizo hasta ahora cada invitado con su enlace. Tocá una situación para ver solo esas personas.">
+    <Seccion titulo="Seguimiento, persona por persona" nota={nota}>
       <div className="ref-filtros">
         {['todos', ...ORDEN].map((s) => (
           <button key={s} type="button" className={filtro === s ? 'activo' : ''} onClick={() => setFiltro(s)}>
-            {s === 'todos' ? 'Todos' : SITUACIONES[s]} <b>{s === 'todos' ? filas.length : cuantos(s)}</b>
+            {s === 'todos' ? 'Todos' : rotulos[s]} <b>{s === 'todos' ? filas.length : cuantos(s)}</b>
           </button>
         ))}
       </div>
@@ -287,7 +298,7 @@ function Seguimiento({ filas }) {
                   <span className={`ref-punto ${f.biocombustible}`} /> {f.nombre}
                 </td>
                 <td>
-                  <em>{SITUACIONES[f.situacion]}</em>
+                  <em>{rotulos[f.situacion]}</em>
                 </td>
                 <td>{f.accesos || '-'}</td>
                 <td>{fechaCorta(f.primero)}</td>
@@ -446,5 +457,257 @@ function Ficha({ p }) {
         </>
       )}
     </dl>
+  );
+}
+
+// ---------------------------------------------------------------- la segunda consulta, por el enlace privado
+const SITUACIONES_2 = {
+  respondio: 'Respondió',
+  abierto: 'Tiene la página abierta',
+  no_respondio: 'Entró y no respondió',
+  sin_abrir: 'No entró desde que se abrió',
+};
+// Cómo se titula cada pregunta en los resultados cuando el enunciado cambia según la persona, y la aclaración de a quién se le preguntó
+const TITULO_2 = { solucion: '¿Cuál es la solución?' };
+const NOTA_2 = {
+  solucion: 'Se les preguntó a quienes dijeron que lo tuvieron en cuenta o que no lo habían advertido. Pudieron marcar más de una.',
+  quien: 'Se les preguntó a quienes respondieron que ese volumen queda dentro de la negociación libre.',
+};
+const EFECTO_CORTO = { si: 'Lo tuvo en cuenta', no: 'No lo había advertido', no_coincide: 'No coincide con la cuenta' };
+const rotuloDe = (preg, v) => preg.opciones.find(([x]) => x === v)?.[1] || v;
+const pregunta2 = (id) => PREGUNTAS2.find((p) => p.id === id);
+
+function ResultadosSegunda({ clave, demo }) {
+  const [datos, setDatos] = useState(null);
+  const [error, setError] = useState(false);
+  const video = videoDeLaSegunda();
+
+  // que los buscadores no la listen
+  useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    return () => meta.remove();
+  }, []);
+
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/consulta?resumen=2&segunda=${encodeURIComponent(clave)}${demo ? '&demo=1' : ''}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => vivo && setDatos(d))
+      .catch(() => vivo && setError(true));
+    return () => {
+      vivo = false;
+    };
+  }, [clave, demo]);
+
+  if (!datos) {
+    return (
+      <section className="page-section ref">
+        <div className="container">
+          <div className="ref-hero espera">
+            <p className="ref-kicker">Segunda consulta</p>
+            <h1>La ley obliga a un corte, pero prohíbe que se cumpla</h1>
+            <p className="ref-bajada">{error ? 'Ese enlace no es válido, o los resultados todavía no están disponibles.' : 'Cargando...'}</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const ps = datos.personas;
+  const n = ps.length;
+  const callaron = datos.no_respondieron.length;
+  const pct = (x) => `${(x / datos.invitados) * 100}%`;
+  const solucion = pregunta2('solucion');
+  const dictamen = pregunta2('dictamen');
+  // el cruce que le interesa a HDO: qué solución da cada uno según el dictamen que apoya
+  const columnas = [...dictamen.opciones.map(([v, r]) => [v, r.split(':')[0].replace(/\.$/, '')]), [undefined, 'No dijo cuál apoya']]
+    .map(([v, r]) => ({ v, r, quienes: ps.filter((p) => p.r.dictamen === v) }))
+    .filter((c) => c.quienes.length);
+
+  return (
+    <section className="page-section ref">
+      <div className="container">
+        <div className={`ref-hero${video ? ' con-video' : ''}`}>
+          {video && <Video className="ref-video" v={video} titulo="La ley obliga a un corte, pero prohíbe que se cumpla" />}
+          <p className="ref-kicker">Segunda consulta</p>
+          <h1>La ley obliga a un corte, pero prohíbe que se cumpla</h1>
+          <p className="ref-bajada">
+            Les mostramos a {datos.invitados} referentes de los biocombustibles lo que las empresas no integradas no van a poder ofrecer del volumen que la
+            ley les reserva, y les preguntamos si lo tuvieron en cuenta y cuál es la solución. Esto es lo que contestó cada uno.
+          </p>
+          <div className="ref-cifras">
+            <div>
+              <strong>{n}</strong>
+              <span>respondieron</span>
+            </div>
+            <div className="callo">
+              <strong>{callaron}</strong>
+              <span>entraron y no respondieron</span>
+            </div>
+            <div className="falta">
+              <strong>{datos.sin_abrir}</strong>
+              <span>todavía no entraron desde que se abrió</span>
+            </div>
+          </div>
+          <div className="ref-tira" role="img" aria-label={`De ${datos.invitados} invitados: ${n} respondieron, ${callaron} entraron y no respondieron, ${datos.sin_abrir} no entraron`}>
+            <i className="si" style={{ width: pct(n) }} />
+            <i className="callo" style={{ width: pct(callaron) }} />
+          </div>
+          <p className="ref-cartel">
+            Vista privada: se abre solo con este enlace. La página pública «Referentes de la industria» sigue mostrando los resultados de la primera
+            consulta.{datos.desde && ` La segunda está abierta para todos desde el ${fechaLarga(datos.desde)}.`}
+          </p>
+          {datos.de_ejemplo && <p className="ref-cartel">Modo de prueba: las personas y las respuestas son inventadas, para ver cómo queda la página.</p>}
+          {datos.de_prueba && <p className="ref-cartel">Vista con las respuestas de prueba.</p>}
+        </div>
+
+        <Seguimiento
+          filas={datos.seguimiento}
+          rotulos={SITUACIONES_2}
+          nota="Qué hizo cada invitado con su enlace desde que se abrió la segunda consulta. Tocá una situación para ver solo esas personas."
+        />
+
+        <p className="ref-leyenda">
+          <span className="ref-punto biodiesel" /> Biodiésel <span className="ref-punto bioetanol" /> Bioetanol
+          <small>Cada círculo agrupa a quienes elaboran ese biocombustible o representan sus intereses. Tocá un círculo para ver los nombres.</small>
+        </p>
+
+        {PREGUNTAS2.map((preg, i) => {
+          const contestaron = ps.filter((p) => (preg.varias ? p.r[preg.id]?.length : p.r[preg.id]));
+          const opciones = preg.opciones.map(([v, rotulo, pide]) => ({ v, rotulo, pide, quienes: ps.filter((p) => elegida(preg, p.r, v)) }));
+          if (preg.varias) opciones.sort((a, b) => b.quienes.length - a.quienes.length);
+          return (
+            <Seccion key={preg.id} n={String(i + 1)} titulo={TITULO_2[preg.id] || preg.texto} nota={`${NOTA_2[preg.id] ? `${NOTA_2[preg.id]} ` : ''}Contestaron ${contestaron.length} de ${n}.`}>
+              <div className="ref-ranking">
+                {opciones.map(({ v, rotulo, pide, quienes }) => {
+                  const escritos = pide ? quienes.filter((p) => p.textos?.[`${preg.id}.${v}`]) : [];
+                  return (
+                    <div key={v} className="ref-fila">
+                      <strong>{quienes.length}</strong>
+                      <div>
+                        <p>{rotulo}</p>
+                        <span className="ref-pista">
+                          <i style={{ width: `${(quienes.length / Math.max(contestaron.length, 1)) * 100}%` }} />
+                        </span>
+                        <Caras personas={quienes} />
+                        {escritos.length > 0 && (
+                          <ul className="ref-escritos">
+                            {escritos.map((p) => (
+                              <li key={p.nombre}>
+                                <b>{p.nombre}:</b> <q>{p.textos[`${preg.id}.${v}`]}</q>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Seccion>
+          );
+        })}
+
+        {columnas.length > 0 && (
+          <Seccion titulo="La solución, según el dictamen que apoya" nota="Cuántas personas eligieron cada solución, separadas por el dictamen que dijeron apoyar. Pasá el cursor por un número para ver los nombres.">
+            <div className="ref-tabla ref-cruce">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Solución</th>
+                    {columnas.map((c) => (
+                      <th key={String(c.v)}>
+                        {c.r} <b>{c.quienes.length}</b>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {solucion.opciones.map(([v, rotulo]) => (
+                    <tr key={v}>
+                      <td>{rotulo}</td>
+                      {columnas.map((c) => {
+                        const quienes = c.quienes.filter((p) => elegida(solucion, p.r, v));
+                        return (
+                          <td key={String(c.v)} className={quienes.length ? 'hay' : ''} title={quienes.map((p) => p.nombre).join(', ')}>
+                            {quienes.length || '-'}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Seccion>
+        )}
+
+        {callaron > 0 && (
+          <Seccion titulo="Entraron y no respondieron" nota="Abrieron su página con la segunda consulta ya disponible y no dejaron una respuesta.">
+            <Caras personas={datos.no_respondieron} grande apagado />
+          </Seccion>
+        )}
+
+        {n > 0 && (
+          <Seccion titulo="Respuesta por respuesta" nota="Tocá un nombre para ver todo lo que contestó.">
+            <div className="ref-detalle">
+              {[...ps]
+                .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+                .map((p) => (
+                  <details key={p.nombre}>
+                    <summary>
+                      <Cara p={p} />
+                      <span>{p.nombre}</span>
+                      <em>{EFECTO_CORTO[p.r.efecto] || ''}</em>
+                    </summary>
+                    <dl className="ref-ficha">
+                      <dt>Elabora o representa</dt>
+                      <dd>{BIO[p.biocombustible]}</dd>
+                      {PREGUNTAS2.filter((preg) => (preg.varias ? p.r[preg.id]?.length : p.r[preg.id])).map((preg) => (
+                        <FichaPregunta key={preg.id} preg={preg} p={p} />
+                      ))}
+                      {p.texto && (
+                        <>
+                          <dt>Lo que agregó</dt>
+                          <dd>
+                            <q>{p.texto}</q>
+                          </dd>
+                        </>
+                      )}
+                      <dt>Respondió</dt>
+                      <dd>{fechaLarga(p.primera)}</dd>
+                    </dl>
+                  </details>
+                ))}
+            </div>
+          </Seccion>
+        )}
+
+        <p className="ref-pie">Actualizado el {fechaLarga(datos.actualizado)}.</p>
+      </div>
+    </section>
+  );
+}
+
+// En la ficha de una persona: lo que eligió en una pregunta y, si escribió algo en esa opción, sus palabras
+function FichaPregunta({ preg, p }) {
+  const valores = preg.varias ? p.r[preg.id] : [p.r[preg.id]];
+  return (
+    <>
+      <dt>{preg.corto}</dt>
+      <dd>
+        <ul>
+          {valores.map((v) => (
+            <li key={v}>
+              {rotuloDe(preg, v)}
+              {p.textos?.[`${preg.id}.${v}`] && <q>{p.textos[`${preg.id}.${v}`]}</q>}
+            </li>
+          ))}
+        </ul>
+      </dd>
+    </>
   );
 }

@@ -461,6 +461,96 @@ function deEjemplo() {
   };
 }
 
+/**
+ * Los resultados de la segunda consulta (HDO, 4/12/2026): "primero en un enlace privado, como antes". «Referentes de la
+ * industria» sigue mostrando la primera; esto se entrega solo a quien trae la clave al azar del enlace (campo
+ * `resultados2` de la configuración: config.json en esta Mac, consulta_config/prueba publicado). No espera un mínimo de
+ * respuestas y trae el seguimiento persona por persona.
+ * El seguimiento cuenta los accesos desde que la segunda se abrió a todos (`segunda_desde`, que anota
+ * scripts/consulta_segunda.mjs): quien entró después y no la respondió figura como que entró y no respondió.
+ */
+export async function esLaClaveDeLaSegunda(clave) {
+  if (typeof clave !== 'string' || clave.length < 24) return false;
+  const valor = (await leerConfig()).resultados2 ?? null;
+  return Boolean(valor) && clave === valor;
+}
+
+export async function resultados2({ demo = false } = {}) {
+  if (demo) return deEjemplo2();
+  const lista = await leerTodos();
+  const reales = Object.keys(lista).filter((k) => !lista[k].prueba);
+  const claves = reales.length ? reales : Object.keys(lista);
+  const desde = (await leerConfig()).segunda_desde || null;
+  const quien = (k) => ({ nombre: lista[k].nombre, biocombustible: lista[k].biocombustible });
+  const despues = (k) => lista[k].accesos.filter((a) => !desde || a.inicio >= desde);
+  const guardados = (k) => lista[k].accesos.flatMap((a) => a.cambios2 || []);
+  const situacion = (k) => {
+    if (lista[k].respuesta2) return 'respondio';
+    const vio = despues(k);
+    if (!vio.length) return 'sin_abrir';
+    return limite(vio[vio.length - 1]) > Date.now() ? 'abierto' : 'no_respondio';
+  };
+  return {
+    estado: 'publicado',
+    de_prueba: !reales.length,
+    invitados: claves.length,
+    desde,
+    personas: claves.filter((k) => lista[k].respuesta2).map((k) => ({ ...quien(k), ...lista[k].respuesta2, primera: guardados(k)[0]?.hora || lista[k].respuesta2.guardada })),
+    no_respondieron: claves.filter((k) => situacion(k) === 'no_respondio').map(quien),
+    sin_abrir: claves.filter((k) => situacion(k) === 'sin_abrir').length,
+    seguimiento: claves.map((k) => ({
+      ...quien(k),
+      situacion: situacion(k),
+      accesos: despues(k).length,
+      primero: despues(k)[0]?.inicio || null,
+      ultimo: despues(k)[despues(k).length - 1]?.inicio || null,
+      respondio: guardados(k)[0]?.hora || lista[k].respuesta2?.guardada || null,
+      cambios: Math.max(guardados(k).length - 1, 0),
+    })),
+    actualizado: new Date().toISOString(),
+  };
+}
+
+// Personas inventadas para ver armada la vista de la segunda consulta (no son datos: la página lo dice en un cartel)
+function deEjemplo2() {
+  let semilla = 11;
+  const azar = () => ((semilla = (semilla * 16807) % 2147483647) - 1) / 2147483646;
+  const personas = [];
+  for (let i = 1; i <= 34; i += 1) {
+    const r = {};
+    const textos = {};
+    for (const p of PREGUNTAS2) {
+      const valores = p.opciones.map(([v]) => v);
+      r[p.id] = p.varias ? valores.filter(() => azar() < 0.3) : valores[Math.floor(azar() * valores.length)];
+      for (const [v, , pide] of p.opciones) if (pide && azar() < 0.6) textos[`${p.id}.${v}`] = 'Texto de ejemplo: lo que la persona escribió en esta opción.';
+    }
+    if (azar() < 0.12) delete r.dictamen;
+    personas.push({
+      nombre: `Referente ${String(i).padStart(2, '0')}`,
+      biocombustible: azar() < 0.65 ? 'biodiesel' : 'bioetanol',
+      ...normalizar2({ r, textos, texto: azar() < 0.2 ? 'Texto de ejemplo del espacio libre.' : '' }),
+      primera: `2026-12-${String(4 + Math.floor(i / 9)).padStart(2, '0')}T15:00:00.000Z`,
+    });
+  }
+  const resto = (desdeN, cuantos) => Array.from({ length: cuantos }, (_, i) => ({ nombre: `Referente ${desdeN + i}`, biocombustible: i % 3 ? 'biodiesel' : 'bioetanol' }));
+  const callaron = resto(35, 12);
+  return {
+    estado: 'publicado',
+    de_ejemplo: true,
+    invitados: 69,
+    desde: '2026-12-04T17:00:00.000Z',
+    personas,
+    no_respondieron: callaron,
+    sin_abrir: 69 - personas.length - callaron.length,
+    seguimiento: [
+      ...personas.map((p) => ({ nombre: p.nombre, biocombustible: p.biocombustible, situacion: 'respondio', accesos: 1, primero: p.primera, ultimo: p.primera, respondio: p.primera, cambios: 0 })),
+      ...callaron.map((p) => ({ ...p, situacion: 'no_respondio', accesos: 1, primero: '2026-12-05T12:00:00.000Z', ultimo: '2026-12-05T12:00:00.000Z', respondio: null, cambios: 0 })),
+      ...resto(47, 23).map((p) => ({ ...p, situacion: 'sin_abrir', accesos: 0, primero: null, ultimo: null, respondio: null, cambios: 0 })),
+    ],
+    actualizado: new Date().toISOString(),
+  };
+}
+
 /** Dónde está el video de introducción en esta Mac (null si no está, si la clave no existe o si es el sitio publicado, que usa YouTube). */
 export async function rutaVideo(clave, cual = '1') {
   // en esta Mac la página de resultados lo pide sin clave; publicado no se sirve nunca
