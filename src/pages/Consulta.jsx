@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { SENADORES, VOTACION } from '../data/mapa-recinto.js';
-import { videoDelEjercicio } from '../lib/consulta.js';
+import { videoDeLaSegunda, videoDelEjercicio } from '../lib/consulta.js';
+import { PREGUNTAS2 } from '../lib/consulta2.js';
+import SegundaConsulta from '../components/consulta/SegundaConsulta.jsx';
 import './Page.css';
 import './Consulta.css';
 
@@ -10,6 +12,8 @@ import './Consulta.css';
 // recién entonces entrega quién es, qué biocombustible elabora, el video y su respuesta.
 // La persona puede volver al mismo enlace y cambiar lo que respondió.
 // Los textos de las opciones y la lista de cambios son un borrador: los define HDO.
+// Desde el 4/12/2026 la misma página puede llevar arriba la segunda consulta (SegundaConsulta.jsx): el servidor la
+// entrega solo a quien ya la puede ver (por ahora, los destinatarios de prueba); para el resto la página no cambia.
 
 const BIO = { biodiesel: 'Biodiésel', bioetanol: 'Bioetanol' };
 // HDO, 1/12/2026: tres preguntas. 1) sin saber qué régimen le va a tocar, ¿aprobar tal como vino o proponer cambios?;
@@ -112,8 +116,21 @@ function renglon({ campo, antes, despues }) {
     const texto = (l) => l.map((r) => `«${(RAZONES_HECHAS[m]?.find(([v]) => v === r)?.[1] || r).replace('{sector} ', '')}»`).join(' ');
     return `Razones tildadas en «${MOTIVOS.find(([v]) => v === m)?.[1]}»: ${despues.length ? texto(despues) : 'ninguna'}`;
   }
+  // la segunda consulta: "c2:<pregunta>" es lo que eligió; "c2t:<pregunta>.<opción>" y "c2libre", lo que escribió
+  if (campo.startsWith('c2:')) {
+    const p = PREGUNTAS2.find((x) => x.id === campo.slice(3));
+    const rot = (v) => p?.opciones.find(([x]) => x === v)?.[1] || v;
+    const escrito = Array.isArray(despues) ? (despues.length ? despues.map((v) => `«${rot(v)}»`).join(' ') : 'ninguna') : despues == null ? 'sin respuesta' : `«${rot(despues)}»`;
+    return `Segunda consulta · ${p?.corto || campo}: ${escrito}`;
+  }
+  let segunda = null;
+  if (campo.startsWith('c2t:')) {
+    const [id, valor] = campo.slice(4).split('.');
+    segunda = `Segunda consulta · lo que escribió en «${PREGUNTAS2.find((x) => x.id === id)?.opciones.find(([x]) => x === valor)?.[1] || valor}»`;
+  }
+  if (campo === 'c2libre') segunda = 'Segunda consulta · el espacio libre';
   const motivo = campo.startsWith('razon_') ? MOTIVOS.find(([v]) => `razon_${v}` === campo)?.[1] : null;
-  const cual = motivo ? `Lo que escribió en «${motivo}»` : campo === 'razon' ? 'Pregunta 3, la razón' : 'El espacio libre';
+  const cual = segunda || (motivo ? `Lo que escribió en «${motivo}»` : campo === 'razon' ? 'Pregunta 3, la razón' : 'El espacio libre');
   return (
     <>
       {cual}: {!despues ? 'lo borró' : antes ? 'lo modificó' : 'lo escribió'}
@@ -268,13 +285,38 @@ export default function Consulta() {
   const pideCambios = postura === 'con_cambios';
   const pideMotivos = postura === 'sin_cambios' && persona.biocombustible === 'biodiesel';
   const distinto = aceptaA && aceptaB && aceptaA !== aceptaB;
+  // HDO, 4/12/2026: con la segunda consulta en la página, la respuesta a la primera queda fija (el candado está en el servidor).
+  // Quien no la había respondido puede hacerlo una vez; al guardarla, queda fija también.
+  const fija = Boolean(persona.segunda && guardada);
 
   return (
     <section className="page-section cons">
       <div className="container">
-        <h1>La pregunta que todavía nadie le hizo</h1>
+        {/* La segunda consulta (4/12/2026), solo para quien ya la puede ver; la primera queda debajo, como estaba */}
+        {persona.segunda && (
+          <SegundaConsulta
+            clave={clave}
+            persona={persona}
+            fecha={fecha}
+            hayVideo={Boolean(videoDeLaSegunda(clave))}
+            video={<Video clave={clave} v={videoDeLaSegunda(clave)} titulo="La ley obliga a un corte, pero prohíbe que se cumpla" />}
+            alGuardar={(datos) => {
+              setPersona((p) => ({ ...p, accesos: datos.accesos, segunda: datos.segunda }));
+              setVence(null); // ya respondió: la página no se cierra
+            }}
+            alCerrar={cerrar}
+          />
+        )}
+        {persona.segunda ? (
+          <>
+            <p className="cons-cual otra">Primera consulta</p>
+            <h2 className="cons-h">La pregunta que todavía nadie le hizo</h2>
+          </>
+        ) : (
+          <h1>La pregunta que todavía nadie le hizo</h1>
+        )}
         {/* Texto de entrada de HDO (1/12/2026) */}
-        <p className="cons-nombre">{persona.nombre}</p>
+        {!persona.segunda && <p className="cons-nombre">{persona.nombre}</p>}
         <p className="cons-intro">
           Usted integra un grupo cuidadosamente seleccionado de solo {persona.total} referentes del sector de los biocombustibles invitados a participar de este
           ejercicio.
@@ -284,8 +326,12 @@ export default function Consulta() {
         </p>
         <p className="cons-intro">Esta página fue creada exclusivamente para usted. El enlace que recibió es personal y único.</p>
         <p className="cons-intro ultimo">
-          El video presenta el ejercicio en apenas dos minutos y medio. Debajo encontrará el espacio para responder. Podrá revisar o modificar su respuesta
-          cuando lo desee, simplemente regresando a este mismo enlace.{' '}
+          El video presenta el ejercicio en apenas dos minutos y medio.{' '}
+          {fija
+            ? `Su respuesta quedó registrada el ${fecha(guardada)} y ya no se puede modificar.`
+            : persona.segunda
+              ? 'Debajo encontrará el espacio para responder. Una vez guardada, su respuesta a esta consulta no se podrá modificar.'
+              : 'Debajo encontrará el espacio para responder. Podrá revisar o modificar su respuesta cuando lo desee, simplemente regresando a este mismo enlace.'}{' '}
           {vence && `Si no responde, la página se cierra a los ${persona.minutos} minutos y queda registrado que entró y decidió no responder.`}
         </p>
 
@@ -298,6 +344,8 @@ export default function Consulta() {
               <strong>{BIO[persona.biocombustible] || persona.biocombustible}</strong>
             </p>
 
+            {/* cuando la respuesta está fija, este marco deshabilita todo lo de adentro: se lee, no se cambia */}
+            <fieldset className="cons-marco" disabled={fija}>
             <fieldset className="cons-bloque">
               <legend>
                 <b className="cons-num">1.</b> Sin saber qué régimen le va a tocar, ¿pediría aprobar la ley tal como vino o propondría cambios?
@@ -438,23 +486,35 @@ export default function Consulta() {
               </div>
             )}
 
-            <div className="cons-bloque">
-              <label className="cons-rotulo" htmlFor="cons-texto">
-                Este espacio es suyo: agregue lo que quiera decir.
-              </label>
-              <textarea id="cons-texto" rows={5} maxLength={4000} value={texto} onChange={(e) => tocar(setTexto)(e.target.value)} />
-            </div>
+            {!(fija && !texto) && (
+              <div className="cons-bloque">
+                <label className="cons-rotulo" htmlFor="cons-texto">
+                  {fija ? 'Lo que agregó en el espacio libre.' : 'Este espacio es suyo: agregue lo que quiera decir.'}
+                </label>
+                <textarea id="cons-texto" rows={5} maxLength={4000} value={texto} onChange={(e) => tocar(setTexto)(e.target.value)} />
+              </div>
+            )}
+            </fieldset>
 
-            {/* Los resultados se publican con nombre (HDO, 1/12/2026): la persona tiene que saberlo antes de guardar */}
-            <p className="cons-publica">Su respuesta se publicará con su nombre en la página «Referentes de la industria».</p>
-            <div className="cons-pie">
-              <button type="button" className="cons-guardar" disabled={!postura || guardando || (guardada && !tocada)} onClick={guardar}>
-                {guardando ? 'Guardando...' : guardada ? 'Guardar los cambios' : 'Guardar mi respuesta'}
-              </button>
-              {error && <p className="cons-aviso error">{error}</p>}
-              {!error && guardada && !tocada && <p className="cons-aviso">Su respuesta quedó guardada el {fecha(guardada)}. Puede cambiarla cuando quiera.</p>}
-              {!error && guardada && tocada && <p className="cons-aviso">Hay cambios sin guardar.</p>}
-            </div>
+            {fija ? (
+              <p className="cons-aviso fija">Su respuesta a esta consulta quedó registrada el {fecha(guardada)} y ya no se puede modificar.</p>
+            ) : (
+              <>
+                {/* Los resultados se publican con nombre (HDO, 1/12/2026): la persona tiene que saberlo antes de guardar */}
+                <p className="cons-publica">
+                  Su respuesta se publicará con su nombre en la página «Referentes de la industria».
+                  {persona.segunda && ' Una vez guardada, no se podrá modificar.'}
+                </p>
+                <div className="cons-pie">
+                  <button type="button" className="cons-guardar" disabled={!postura || guardando || (guardada && !tocada)} onClick={guardar}>
+                    {guardando ? 'Guardando...' : guardada ? 'Guardar los cambios' : 'Guardar mi respuesta'}
+                  </button>
+                  {error && <p className="cons-aviso error">{error}</p>}
+                  {!error && guardada && !tocada && <p className="cons-aviso">Su respuesta quedó guardada el {fecha(guardada)}. Puede cambiarla cuando quiera.</p>}
+                  {!error && guardada && tocada && <p className="cons-aviso">Hay cambios sin guardar.</p>}
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -475,11 +535,10 @@ export default function Consulta() {
 }
 
 // El video del ejercicio: por YouTube cuando ya está subido; en desarrollo, la copia local
-export function Video({ clave, className = 'cons-video' }) {
-  const v = videoDelEjercicio(clave);
+export function Video({ clave, className = 'cons-video', v = videoDelEjercicio(clave), titulo = 'El ejercicio' }) {
   if (!v) return null; // publicado y todavía sin subir a YouTube: la página va sin video
   return v.youtube ? (
-    <iframe className={className} src={v.youtube} title="El ejercicio" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+    <iframe className={className} src={v.youtube} title={titulo} allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
   ) : (
     <video className={className} controls playsInline preload="metadata" src={v.archivo} />
   );

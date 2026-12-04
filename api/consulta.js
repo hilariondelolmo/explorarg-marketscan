@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { AccesoCerrado, SinConsulta, entrar, esLaClaveDelEstado, estado, guardarRespuesta, resultados, rutaVideo } from '../server/consulta/datos.js';
+import { AccesoCerrado, SinConsulta, entrar, esLaClaveDelEstado, estado, guardarRespuesta, guardarRespuesta2, resultados, rutaVideo } from '../server/consulta/datos.js';
 
 /**
  * La consulta «El ejercicio» (HDO, 1/12/2026). El candado es la clave del enlace: sin una
@@ -7,8 +7,9 @@ import { AccesoCerrado, SinConsulta, entrar, esLaClaveDelEstado, estado, guardar
  *
  * POST /api/consulta  { clave, accion: 'entrar' }   -> anota un acceso; devuelve la persona, su respuesta, sus accesos y cuándo se cierra
  * POST /api/consulta  { clave, accion: 'guardar', acceso, postura, cambios, aceptaA, aceptaB, razon, texto } -> el estado nuevo
+ * POST /api/consulta  { clave, accion: 'guardar2', acceso, respuesta2: { r, textos, texto } } -> lo mismo, para la segunda consulta (4/12/2026)
  * GET  /api/consulta?clave=...          -> el estado, sin anotar un acceso
- * GET  /api/consulta?clave=...&video=1  -> el video de introducción
+ * GET  /api/consulta?clave=...&video=1  -> el video de introducción (video=2: el de la segunda consulta)
  * GET  /api/consulta?resumen=1          -> los resultados con nombres, cuando hay un mínimo de respuestas (&demo=1: personas inventadas, para ver la página)
  * GET  /api/consulta?resumen=1&estado=<clave al azar> -> el estado actual, sin esperar el mínimo, con el seguimiento persona por persona
  *
@@ -21,12 +22,13 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'POST') {
       const clave = String(req.body?.clave ?? '');
-      const datos = req.body?.accion === 'entrar' ? await entrar(clave) : await guardarRespuesta(clave, req.body);
+      const accion = req.body?.accion;
+      const datos = accion === 'entrar' ? await entrar(clave) : accion === 'guardar2' ? await guardarRespuesta2(clave, req.body) : await guardarRespuesta(clave, req.body);
       return datos ? res.status(200).json(datos) : invalido();
     }
     if (req.method !== 'GET') return res.status(405).json({ error: 'Método no permitido' });
     const parametros = req.query ?? Object.fromEntries(new URL(req.url, 'http://local').searchParams);
-    if (parametros.video) return enviarVideo(req, res, await rutaVideo(String(parametros.clave ?? '')));
+    if (parametros.video) return enviarVideo(req, res, await rutaVideo(String(parametros.clave ?? ''), String(parametros.video)));
     // «Referentes de la industria»: desde el 1/12/2026 la puede ver cualquiera (decisión de HDO; antes, solo suscriptores).
     // Con `demo` devuelve las personas inventadas del modo de prueba.
     // Con `estado` y la clave al azar: lo que hay hasta ese momento, sin esperar el mínimo, y el seguimiento persona por

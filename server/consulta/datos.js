@@ -18,6 +18,14 @@
 //   - Publicado (Vercel): en Firestore, colección "consulta", un documento por destinatario con la clave como nombre:
 //       consulta/<clave>    { nombre, biocombustible, presentacion?, prueba?, respuesta?, accesos? }
 //     Los destinatarios los sube scripts/consulta_subir.mjs (lo corre HDO, o Claude con su orden).
+//
+// La segunda consulta (HDO, 4/12/2026: «La ley obliga a un corte, pero prohíbe que se cumpla») va en la misma página
+// personal, con su video y un cuestionario de opciones (src/lib/consulta2.js). Se guarda aparte de la primera:
+//   - en esta Mac, respuestas2.json { "<clave>": { r, textos, texto, guardada } } y video2.mp4;
+//   - publicado, el campo `respuesta2` del mismo documento.
+// En cada acceso, lo que la persona cambia en la segunda queda en `cambios2` (y `habia2` dice si ya la tenía respondida).
+// Regla de HDO: primero se revisa en el usuario de prueba. Mientras no se abra a todos (campo `segunda: "todos"` en la
+// configuración: config.json en esta Mac, consulta_config/prueba publicado), la ven solo los destinatarios de prueba.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -25,6 +33,7 @@ import path from 'node:path';
 import { getFirestore } from 'firebase-admin/firestore';
 import { app, hayLlave } from '../cuentas/firebase.js';
 import { VOTACION } from '../../src/data/mapa-recinto.js';
+import { PREGUNTAS2, faltan2, normalizar2 } from '../../src/lib/consulta2.js';
 
 export const POSTURAS = ['sin_cambios', 'con_cambios'];
 // Los cambios que se pueden pedir (los textos, que son de HDO, están en src/pages/Consulta.jsx).
@@ -78,18 +87,24 @@ async function leerUno(clave) {
   if (typeof clave !== 'string' || !/^[A-Za-z0-9_-]{4,80}$/.test(clave)) return null;
   if (enVercel()) {
     const doc = await coleccion().doc(clave).get();
-    return doc.exists ? { accesos: [], respuesta: null, ...doc.data() } : null;
+    return doc.exists ? { accesos: [], respuesta: null, respuesta2: null, ...doc.data() } : null;
   }
   const lista = leer('destinatarios.json');
   if (!lista) throw new SinConsulta('Falta la lista de destinatarios.');
   if (!Object.hasOwn(lista, clave)) return null;
-  return { ...lista[clave], respuesta: (leer('respuestas.json') || {})[clave] || null, accesos: (leer('accesos.json') || {})[clave] || [] };
+  return {
+    ...lista[clave],
+    respuesta: (leer('respuestas.json') || {})[clave] || null,
+    respuesta2: (leer('respuestas2.json') || {})[clave] || null,
+    accesos: (leer('accesos.json') || {})[clave] || [],
+  };
 }
 
 /** Guarda la respuesta y los accesos de un destinatario (lo demás no se toca). */
-async function escribirUno(clave, { respuesta, accesos }) {
+async function escribirUno(clave, { respuesta, respuesta2, accesos }) {
   if (enVercel()) {
-    await coleccion().doc(clave).set({ respuesta: respuesta ?? null, accesos }, { merge: true });
+    // la segunda respuesta se escribe solo si existe: así no se crea el campo en quien todavía no la ve
+    await coleccion().doc(clave).set({ respuesta: respuesta ?? null, accesos, ...(respuesta2 ? { respuesta2 } : {}) }, { merge: true });
     return;
   }
   const todos = leer('accesos.json') || {};
@@ -99,6 +114,11 @@ async function escribirUno(clave, { respuesta, accesos }) {
     const respuestas = leer('respuestas.json') || {};
     respuestas[clave] = respuesta;
     escribir('respuestas.json', respuestas);
+  }
+  if (respuesta2) {
+    const segundas = leer('respuestas2.json') || {};
+    segundas[clave] = respuesta2;
+    escribir('respuestas2.json', segundas);
   }
 }
 
@@ -130,34 +150,49 @@ export async function esLaClaveDelEstado(clave) {
   return Boolean(valor) && clave === valor;
 }
 
+// La segunda consulta: hasta que HDO la abra a todos, solo la ven los destinatarios de prueba.
+const veSegunda = async (d) => Boolean(d.prueba) || (await leerConfig()).segunda === 'todos';
+
 /** Todos los destinatarios, con su respuesta y sus accesos: { clave: {...} }. */
 async function leerTodos() {
   if (enVercel()) {
     const docs = await coleccion().get();
-    return Object.fromEntries(docs.docs.map((d) => [d.id, { accesos: [], respuesta: null, ...d.data() }]));
+    return Object.fromEntries(docs.docs.map((d) => [d.id, { accesos: [], respuesta: null, respuesta2: null, ...d.data() }]));
   }
   const lista = leer('destinatarios.json');
   if (!lista) throw new SinConsulta('Falta la lista de destinatarios.');
   const respuestas = leer('respuestas.json') || {};
+  const segundas = leer('respuestas2.json') || {};
   const accesos = leer('accesos.json') || {};
-  return Object.fromEntries(Object.keys(lista).map((k) => [k, { ...lista[k], respuesta: respuestas[k] || null, accesos: accesos[k] || [] }]));
+  return Object.fromEntries(Object.keys(lista).map((k) => [k, { ...lista[k], respuesta: respuestas[k] || null, respuesta2: segundas[k] || null, accesos: accesos[k] || [] }]));
 }
 
-// Cuándo se cierra ese acceso: a los N minutos, salvo que ya hubiera una respuesta o la haya dejado en ese acceso
-const vence = (a) => (a.habia || a.cambios.length ? null : new Date(new Date(a.inicio).getTime() + minutos() * 60_000).toISOString());
+// Cuándo se cierra ese acceso: a los N minutos, salvo que ya hubiera una respuesta (a cualquiera de las dos consultas)
+// o la haya dejado en ese acceso
+const limite = (a) => new Date(a.inicio).getTime() + minutos() * 60_000;
+const vence = (a) => (a.habia || a.habia2 || a.cambios.length || a.cambios2?.length ? null : new Date(limite(a)).toISOString());
 
-/** Qué pasó en ese acceso: 'respondio', 'cambio', 'sin_cambios', 'no_respondio' o 'abierto'. */
-function resultado(a, esElUltimo, ahora = Date.now()) {
-  if (a.cambios.length) return a.habia ? 'cambio' : 'respondio';
-  if (a.habia) return 'sin_cambios';
-  if (new Date(vence(a)).getTime() <= ahora) return 'no_respondio';
+/**
+ * Qué pasó en ese acceso: 'respondio', 'cambio', 'sin_cambios', 'no_respondio' o 'abierto'.
+ * Sin `conSegunda` mira solo la primera consulta (es lo que cuenta «Referentes de la industria»); con `conSegunda`,
+ * las dos (es lo que ve la persona en su tabla de accesos).
+ */
+function resultado(a, esElUltimo, ahora = Date.now(), conSegunda = false) {
+  const cambio = a.cambios.length || (conSegunda && a.cambios2?.length);
+  const habia = a.habia || (conSegunda && a.habia2);
+  if (cambio) return habia ? 'cambio' : 'respondio';
+  if (habia) return 'sin_cambios';
+  if (limite(a) <= ahora) return 'no_respondio';
   return esElUltimo ? 'abierto' : 'no_respondio'; // volvió a entrar antes de tiempo: aquel acceso terminó sin respuesta
 }
 
 // `referentes`: adónde lleva el enlace del pie. A un destinatario de prueba lo lleva al modo de prueba (HDO, 1/12/2026).
 async function vista(d) {
   const claveV = d.prueba ? await claveDeLaVista() : null;
+  const segunda = await veSegunda(d);
   return {
+    // la segunda consulta: null para quien todavía no la ve (la página queda como estaba)
+    segunda: segunda ? { respuesta: d.respuesta2 || null } : null,
     referentes: `/referentes-de-la-industria${claveV ? `?vista=${claveV}` : ''}`,
     nombre: d.nombre,
     biocombustible: d.biocombustible,
@@ -168,8 +203,8 @@ async function vista(d) {
     accesos: d.accesos.map((a, i) => ({
       n: a.n,
       inicio: a.inicio,
-      resultado: resultado(a, i === d.accesos.length - 1),
-      cambios: a.cambios.map((c) => ({ hora: c.hora, detalle: c.detalle })),
+      resultado: resultado(a, i === d.accesos.length - 1, Date.now(), segunda),
+      cambios: [...a.cambios, ...(segunda ? a.cambios2 || [] : [])].sort((x, y) => x.hora.localeCompare(y.hora)).map((c) => ({ hora: c.hora, detalle: c.detalle })),
     })),
   };
 }
@@ -179,6 +214,7 @@ export async function entrar(clave) {
   const d = await leerUno(clave);
   if (!d) return null;
   const acceso = { n: d.accesos.length + 1, inicio: new Date().toISOString(), habia: Boolean(d.respuesta), cambios: [] };
+  if (d.respuesta2) acceso.habia2 = true;
   d.accesos = [...d.accesos, acceso];
   await escribirUno(clave, d);
   return { ...(await vista(d)), acceso: acceso.n, vence: vence(acceso) };
@@ -225,6 +261,9 @@ function diferencias(antes, ahora) {
 export async function guardarRespuesta(clave, cuerpo) {
   const d = await leerUno(clave);
   if (!d) return null;
+  // HDO, 4/12/2026: "no se puede permitir al usuario realizar cambios a la respuesta de su primera consulta". Para quien ya
+  // ve la segunda consulta, la respuesta a la primera queda fija: quien no la había respondido puede hacerlo una vez.
+  if (d.respuesta && (await veSegunda(d))) throw new RangeError('Su respuesta a la primera consulta quedó registrada y ya no se puede modificar.');
   const postura = POSTURAS.includes(cuerpo?.postura) ? cuerpo.postura : null;
   if (!postura) throw new RangeError('Falta contestar la primera pregunta.');
   const acceso = d.accesos.find((a) => a.n === Number(cuerpo.acceso));
@@ -269,6 +308,49 @@ export async function guardarRespuesta(clave, cuerpo) {
   if (detalle.length) {
     acceso.cambios.push({ hora, detalle, respuesta }); // con la respuesta entera, para poder reconstruir cada versión
     d.respuesta = respuesta;
+    await escribirUno(clave, d);
+  }
+  return await vista(d);
+}
+
+// Qué cambió en la segunda consulta entre una respuesta y la siguiente: por pregunta, por texto escrito y en el espacio libre.
+// Los campos llevan adelante "c2:" (una pregunta), "c2t:" (lo escrito en una opción) o son "c2libre": la página los rotula.
+function diferencias2(antes, ahora) {
+  const a = antes || { r: {}, textos: {}, texto: '' };
+  const d = [];
+  for (const p of PREGUNTAS2) {
+    const [x, y] = [a.r?.[p.id] ?? null, ahora.r[p.id] ?? null];
+    if (JSON.stringify(x) !== JSON.stringify(y)) d.push({ campo: `c2:${p.id}`, antes: x, despues: y });
+    for (const [v, , pide] of p.opciones) {
+      if (!pide) continue;
+      const k = `${p.id}.${v}`;
+      const [t, u] = [a.textos?.[k] || '', ahora.textos[k] || ''];
+      if (t !== u) d.push({ campo: `c2t:${k}`, antes: t || null, despues: u || null });
+    }
+  }
+  if ((a.texto || '') !== ahora.texto) d.push({ campo: 'c2libre', antes: a.texto || null, despues: ahora.texto || null });
+  return d;
+}
+
+/** Guarda (o reemplaza) la respuesta a la segunda consulta dentro de ese acceso. Devuelve el estado nuevo. */
+export async function guardarRespuesta2(clave, cuerpo) {
+  const d = await leerUno(clave);
+  if (!d) return null;
+  if (!(await veSegunda(d))) throw new RangeError('Esa consulta todavía no está abierta.');
+  const acceso = d.accesos.find((a) => a.n === Number(cuerpo?.acceso));
+  if (!acceso) throw new RangeError('Volvé a abrir el enlace para responder.');
+  const cierre = vence(acceso);
+  if (cierre && new Date(cierre).getTime() <= Date.now()) throw new AccesoCerrado('La página se cerró porque pasó el tiempo. Para responder, volvé a abrir el enlace.');
+
+  const limpia = normalizar2(cuerpo?.respuesta2);
+  const falta = faltan2(limpia.r)[0];
+  if (falta) throw new RangeError(`Falta contestar: ${typeof falta.texto === 'string' ? falta.texto : falta.corto}`);
+  const hora = new Date().toISOString();
+  const respuesta2 = { ...limpia, guardada: hora };
+  const detalle = diferencias2(d.respuesta2, respuesta2);
+  if (detalle.length) {
+    acceso.cambios2 = [...(acceso.cambios2 || []), { hora, detalle, respuesta2 }]; // con la respuesta entera, como en la primera
+    d.respuesta2 = respuesta2;
     await escribirUno(clave, d);
   }
   return await vista(d);
@@ -380,9 +462,9 @@ function deEjemplo() {
 }
 
 /** Dónde está el video de introducción en esta Mac (null si no está, si la clave no existe o si es el sitio publicado, que usa YouTube). */
-export async function rutaVideo(clave) {
+export async function rutaVideo(clave, cual = '1') {
   // en esta Mac la página de resultados lo pide sin clave; publicado no se sirve nunca
   if (enVercel() || (clave && !(await leerUno(clave)))) return null;
-  const ruta = path.join(carpeta(), 'video.mp4');
+  const ruta = path.join(carpeta(), cual === '2' ? 'video2.mp4' : 'video.mp4'); // el 2 es el de la segunda consulta
   return fs.existsSync(ruta) ? ruta : null;
 }

@@ -12,3 +12,16 @@ export function videoDelEjercicio(clave) {
   if (import.meta.env.DEV) return { archivo: `/api/consulta?video=1${clave ? `&clave=${encodeURIComponent(clave)}` : ''}#t=0.1` };
   return null;
 }
+
+/**
+ * El video de la segunda consulta, «La ley obliga a un corte, pero prohíbe que se cumpla» (HDO, 4/12/2026): igual que
+ * el anterior, solo el identificador de YouTube. Vacío hasta que HDO lo suba: mientras tanto, en esta Mac se ve la
+ * copia local (video2.mp4 en la carpeta de la consulta) y publicado la consulta va sin video.
+ */
+export const VIDEO_YOUTUBE_2 = '';
+
+export function videoDeLaSegunda(clave) {
+  if (VIDEO_YOUTUBE_2) return { youtube: `https://www.youtube-nocookie.com/embed/${VIDEO_YOUTUBE_2}?rel=0&playsinline=1` };
+  if (import.meta.env.DEV) return { archivo: `/api/consulta?video=2${clave ? `&clave=${encodeURIComponent(clave)}` : ''}#t=0.1` };
+  return null;
+}

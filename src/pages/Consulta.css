@@ -479,3 +479,93 @@
   cursor: pointer;
   padding: 0 0.2rem;
 }
+
+/* La segunda consulta (4/12/2026): va arriba de la primera, en la misma página personal */
+.cons .cons-cual {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-exp);
+  margin-bottom: 4px;
+}
+.cons .cons-cual.otra {
+  border-top: 1px solid var(--rule);
+  padding-top: 1.6rem;
+}
+/* el título de la primera, cuando queda debajo de la segunda: igual que el h1 */
+.cons h2.cons-h {
+  font-size: 1.45rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  margin: 0 0 8px;
+}
+.cons .cons-cuenta {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 0.9rem;
+}
+.cons .cons-cuenta th,
+.cons .cons-cuenta td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+}
+.cons .cons-cuenta th:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+.cons .cons-cuenta thead th {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.cons .cons-cuenta small {
+  font-weight: 400;
+  color: var(--ink-muted);
+  margin-left: 0.3rem;
+}
+.cons .cons-cuenta .suma th,
+.cons .cons-cuenta .suma td {
+  font-weight: 700;
+  border-bottom: 0;
+}
+.cons .cons-escribe {
+  margin: -0.1rem 0 0.6rem;
+}
+
+/* La primera consulta, cuando su respuesta quedó fija (HDO, 4/12/2026): se lee, no se cambia */
+.cons fieldset.cons-marco {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.cons fieldset.cons-marco:disabled .cons-opcion,
+.cons fieldset.cons-marco:disabled .cons-motivo label,
+.cons fieldset.cons-marco:disabled .cons-hecha label,
+.cons fieldset.cons-marco:disabled .cons-senadores-lista label {
+  cursor: default;
+}
+.cons fieldset.cons-marco:disabled .cons-opcion:not(.elegida) {
+  opacity: 0.55;
+  background: none;
+}
+/* el botón que abre la lista de cambios y los "quitar" no hacen nada: quedan solo los cambios elegidos */
+.cons fieldset.cons-marco:disabled .cons-desp-boton,
+.cons fieldset.cons-marco:disabled .cons-desp-lista li.propio button {
+  display: none;
+}
+.cons fieldset.cons-marco:disabled textarea {
+  resize: none;
+  background: var(--bg-3);
+  color: var(--ink);
+  -webkit-text-fill-color: var(--ink);
+  opacity: 1;
+}
+.cons .cons-aviso.fija {
+  font-weight: 600;
+  color: var(--ink);
+}
