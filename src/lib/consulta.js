@@ -18,7 +18,7 @@ export function videoDelEjercicio(clave) {
  * el anterior, solo el identificador de YouTube. Vacío hasta que HDO lo suba: mientras tanto, en esta Mac se ve la
  * copia local (video2.mp4 en la carpeta de la consulta) y publicado la consulta va sin video.
  */
-export const VIDEO_YOUTUBE_2 = '';
+export const VIDEO_YOUTUBE_2 = 'mSCHmpoqRlg';
 
 export function videoDeLaSegunda(clave) {
   if (VIDEO_YOUTUBE_2) return { youtube: `https://www.youtube-nocookie.com/embed/${VIDEO_YOUTUBE_2}?rel=0&playsinline=1` };
