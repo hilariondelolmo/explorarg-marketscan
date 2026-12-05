@@ -18,6 +18,8 @@ const ANCHO_MENU = 190; // ancho mínimo del menú, para que no se salga de la p
  * muestra apagado y no navega (sección anunciada que todavía no tiene páginas).
  * `accion` ({ label, onClick }) dibuja un botón al final de la fila, a la
  * derecha (el "Cómo se usa" que abre el tutorial en video de la página).
+ * Con `icono` lleva ese en lugar del triángulo de "reproducir" («Insertar en tu
+ * página», en Referentes).
  * Una sección con `derecha` se empuja al extremo derecho de la fila (Cámara de
  * Senadores en Reforma, HDO 19/10/2026); las demás quedan a la izquierda.
  * Una sección con `subrutas` sigue marcada como activa en las páginas que
@@ -58,7 +60,7 @@ export default function SectionNav({ sections, basePath, accion }) {
         </ul>
         {accion && (
           <button type="button" className="section-nav-accion" onClick={accion.onClick} title={accion.title}>
-            <span className="section-nav-accion-icono" aria-hidden="true">▶</span> {accion.label}
+            <span className="section-nav-accion-icono" aria-hidden="true">{accion.icono ?? '▶'}</span> {accion.label}
           </button>
         )}
       </div>

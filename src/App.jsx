@@ -39,8 +39,16 @@ const Agente = lazy(() => import('./pages/Agente.jsx'));
 const Suscriptores = lazy(() => import('./pages/Suscriptores.jsx'));
 const Consulta = lazy(() => import('./pages/Consulta.jsx'));
 const Referentes = lazy(() => import('./pages/Referentes.jsx'));
+// La versión de los resultados hecha para mostrarse dentro de otra página (medios): /insertar/referentes/<consulta>
+const ReferentesInsertado = lazy(() => import('./pages/Referentes.jsx').then((m) => ({ default: m.Insertado })));
 const Tutoriales = lazy(() => import('./pages/Tutoriales.jsx'));
 const AcercaDe = lazy(() => import('./pages/AcercaDe.jsx'));
+
+// Lo que es del sitio y no va en las páginas hechas para insertarse en otra (/insertar/...): el menú y el pie
+function SoloSitio({ children }) {
+  const { pathname } = useLocation();
+  return pathname.startsWith('/insertar/') ? null : children;
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -55,7 +63,9 @@ export default function App() {
     <ThemeProvider>
       <BrowserRouter>
       <ScrollToTop />
-      <Nav />
+      <SoloSitio>
+        <Nav />
+      </SoloSitio>
       <Suspense fallback={<div className="page-loading">Cargando…</div>}>
         <Routes>
           <Route path="/" element={<Home />} />
@@ -97,11 +107,14 @@ export default function App() {
           <Route path="/ejercicio/:clave?" element={<Consulta />} />
           {/* Sección con dos páginas (HDO, 4/12/2026): el resultado de la primera consulta y, en /ley-obliga-y-prohibe, el de la segunda */}
           <Route path="/referentes-de-la-industria/:seccion?" element={<Referentes />} />
+          {/* Para que un medio muestre las respuestas en su propia página (HDO, 4/12/2026): sin menú ni pie */}
+          <Route path="/insertar/referentes/:cual" element={<ReferentesInsertado />} />
           <Route path="/tutoriales" element={<Tutoriales />} />
           <Route path="/acerca-de" element={<AcercaDe />} />
           <Route path="/export-grafico/:id" element={<ExportGrafico />} />
         </Routes>
       </Suspense>
+      <SoloSitio>
       <footer className="site-footer">
         <div className="container">
           {/* Área reservada, de uso interno (HDO, 27/11/2026). El acceso está en dos lugares, los dos pedidos
@@ -130,6 +143,7 @@ export default function App() {
           </p>
         </div>
       </footer>
+      </SoloSitio>
       </BrowserRouter>
     </ThemeProvider>
   );

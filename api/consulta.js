@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { AccesoCerrado, SinConsulta, enEspera2, entrar, esLaClaveDeLaSegunda, esLaClaveDelEstado, estado, guardarRespuesta, guardarRespuesta2, resultados, resultados2, rutaVideo } from '../server/consulta/datos.js';
+import { AccesoCerrado, SinConsulta, enEspera2, entrar, esLaClaveDeLaSegunda, esLaClaveDelEstado, estado, guardarRespuesta, guardarRespuesta2, resultados, resultados2, rutaVideo, segundaPublicada } from '../server/consulta/datos.js';
 
 /**
  * La consulta «El ejercicio» (HDO, 1/12/2026). El candado es la clave del enlace: sin una
@@ -37,9 +37,12 @@ export default async function handler(req, res) {
     // persona. Con una clave que no es, responde lo mismo que la página pública.
     // La segunda consulta (4/12/2026): sus resultados se ven solo con el enlace privado. Sin la clave (o con una que no
     // es), la página pública muestra lo mismo que mostraba la primera antes de publicarse: que se están procesando.
+    // Desde el 4/12/2026 hay además una llave de paso (resultados2_publicos): cuando HDO la abre, el público ve las
+    // respuestas (sin el seguimiento, que queda para el enlace privado).
     if (String(parametros.resumen) === '2') {
-      if (!(await esLaClaveDeLaSegunda(String(parametros.segunda ?? '')))) return res.status(200).json(await enEspera2());
-      return res.status(200).json(await resultados2({ demo: Boolean(parametros.demo) }));
+      const privada = await esLaClaveDeLaSegunda(String(parametros.segunda ?? ''));
+      if (!privada && !(await segundaPublicada())) return res.status(200).json(await enEspera2());
+      return res.status(200).json(await resultados2({ demo: privada && Boolean(parametros.demo), privada }));
     }
     if (parametros.resumen) {
       const enVivo = await esLaClaveDelEstado(String(parametros.estado ?? ''));

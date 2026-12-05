@@ -485,8 +485,30 @@ export async function enEspera2() {
   return { estado: 'procesando', invitados, actualizado: new Date().toISOString() };
 }
 
-export async function resultados2({ demo = false } = {}) {
-  if (demo) return deEjemplo2();
+/**
+ * ¿Los resultados de la segunda consulta ya son públicos? Mientras no (el caso por defecto), el público ve que se están
+ * procesando y las respuestas van solo por el enlace privado. Es una llave de paso en la configuración (campo
+ * `resultados2_publicos`), que mueve scripts/consulta_segunda.mjs con la orden de HDO: no hace falta publicar el sitio.
+ */
+export const segundaPublicada = async () => (await leerConfig()).resultados2_publicos === true;
+
+// La versión pública la piden la página y los recuadros insertados en otros sitios: queda un minuto en memoria
+let guardado2 = null;
+
+/**
+ * `privada`: quien trae la clave del enlace privado. Solo esa vista lleva el seguimiento persona por persona; la pública
+ * trae lo mismo que la primera consulta: las respuestas con nombre y quiénes entraron y no respondieron.
+ */
+export async function resultados2({ demo = false, privada = false } = {}) {
+  if (!privada && enVercel() && guardado2 && Date.now() < guardado2.hasta) return guardado2.datos;
+  const todo = demo ? deEjemplo2() : await armar2();
+  if (privada) return { ...todo, privada: true, publicada: await segundaPublicada() };
+  const { seguimiento, ...publico } = todo; // eslint-disable-line no-unused-vars
+  guardado2 = { hasta: Date.now() + SEGUNDOS_EN_MEMORIA * 1000, datos: publico };
+  return publico;
+}
+
+async function armar2() {
   const lista = await leerTodos();
   const reales = Object.keys(lista).filter((k) => !lista[k].prueba);
   const claves = reales.length ? reales : Object.keys(lista);
