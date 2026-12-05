@@ -150,7 +150,8 @@ export default function Nav() {
               Reforma Ley 27.640
             </NavLink>
           </li>
-          {/* Los resultados de la consulta «El ejercicio» (HDO, 1/12/2026) */}
+          {/* Los resultados de las consultas a los referentes (HDO, 1/12/2026). Desde el 4/12/2026 es una sección con dos
+              páginas, que lleva su sub-barra (Referentes.jsx); el ítem queda marcado en las dos. */}
           <li>
             <NavLink
               to="/referentes-de-la-industria"

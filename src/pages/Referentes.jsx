@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
+import SectionNav from '../components/SectionNav.jsx';
 import { SENADORES } from '../data/mapa-recinto.js';
 import { CAMBIOS, MOTIVOS, RAZONES_HECHAS, Video } from './Consulta.jsx';
 import { videoDeLaSegunda, videoDelEjercicio } from '../lib/consulta.js';
@@ -12,9 +13,10 @@ import './Referentes.css';
 // se están procesando. Desde el 1/12/2026 la puede ver cualquiera (antes, solo suscriptores) y está en el menú.
 // `?vista=...` la muestra armada con personas inventadas (modo de prueba).
 // Los textos son un borrador: los define HDO.
-// `?segunda=<clave al azar>` (4/12/2026): los resultados de la segunda consulta, «La ley obliga a un corte, pero prohíbe que
-// se cumpla». HDO: "primero en un enlace privado, como antes": esta página sigue mostrando la primera consulta y la segunda
-// se ve solo con ese enlace (ResultadosSegunda, más abajo).
+// Desde el 4/12/2026 «Referentes» es una sección con dos páginas (HDO): «Resultado Ejercicio I» (la primera consulta, lo que
+// ya se veía) y «Resultado Ley obliga y prohíbe» (la segunda, «La ley obliga a un corte, pero prohíbe que se cumpla»).
+// La segunda muestra "lo mismo que estaba antes en Referentes cuando aún no se publicaba": Procesando respuestas. Sus
+// resultados siguen "primero en un enlace privado, como antes": en esa misma página, con `?segunda=<clave al azar>`.
 
 const BIO = { biodiesel: 'Biodiésel', bioetanol: 'Bioetanol' };
 const CUADRANTES = [
@@ -34,10 +36,27 @@ const iniciales = (nombre) =>
 const cambioEscrito = (p, c) => CAMBIOS.find(([v]) => v === c)[1].replace('{pct}', `${p.porcentajes?.[c] ?? 50}%`);
 const cambioCorto = (c) => CAMBIOS.find(([v]) => v === c)[1].replace('el {pct}', 'un porcentaje');
 
+const BASE = '/referentes-de-la-industria';
+// Los rótulos de las pestañas son de HDO (4/12/2026)
+const SECCIONES = [
+  { id: 'ejercicio', label: 'Resultado Ejercicio I', root: true },
+  { id: 'ley-obliga-y-prohibe', label: 'Resultado Ley obliga y prohíbe' },
+];
+const SEGUNDA = SECCIONES[1];
+
 export default function Referentes() {
+  const { seccion } = useParams();
   const [parametros] = useSearchParams();
-  const segunda = parametros.get('segunda');
-  return segunda ? <ResultadosSegunda clave={segunda} demo={Boolean(parametros.get('demo'))} /> : <Primera />;
+  const clave = parametros.get('segunda');
+  // el enlace privado que ya se repartió apuntaba a la entrada de Referentes: sigue andando y cae en la pestaña de la segunda
+  if (!seccion && clave) return <Navigate to={`${BASE}/${SEGUNDA.id}?${parametros}`} replace />;
+  if (seccion && seccion !== SEGUNDA.id) return <Navigate to={BASE} replace />;
+  return (
+    <>
+      <SectionNav sections={SECCIONES} basePath={BASE} />
+      {seccion ? <ResultadosSegunda clave={clave} demo={Boolean(parametros.get('demo'))} /> : <Primera />}
+    </>
+  );
 }
 
 // Los resultados de la primera consulta, «El ejercicio»: lo que ve cualquiera
@@ -493,7 +512,7 @@ function ResultadosSegunda({ clave, demo }) {
 
   useEffect(() => {
     let vivo = true;
-    fetch(`/api/consulta?resumen=2&segunda=${encodeURIComponent(clave)}${demo ? '&demo=1' : ''}`)
+    fetch(`/api/consulta?resumen=2${clave ? `&segunda=${encodeURIComponent(clave)}` : ''}${demo ? '&demo=1' : ''}`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => vivo && setDatos(d))
       .catch(() => vivo && setError(true));
@@ -502,14 +521,31 @@ function ResultadosSegunda({ clave, demo }) {
     };
   }, [clave, demo]);
 
-  if (!datos) {
+  // Sin la clave del enlace privado: lo mismo que mostraba Referentes antes de publicarse la primera (HDO, 4/12/2026)
+  if (!datos || datos.estado === 'procesando') {
     return (
       <section className="page-section ref">
         <div className="container">
-          <div className="ref-hero espera">
+          <div className={`ref-hero espera${video ? ' con-video' : ''}`}>
+            {video && <Video className="ref-video" v={video} titulo="La ley obliga a un corte, pero prohíbe que se cumpla" />}
             <p className="ref-kicker">Segunda consulta</p>
             <h1>La ley obliga a un corte, pero prohíbe que se cumpla</h1>
-            <p className="ref-bajada">{error ? 'Ese enlace no es válido, o los resultados todavía no están disponibles.' : 'Cargando...'}</p>
+            {error ? (
+              <p className="ref-bajada">Los resultados todavía no están disponibles.</p>
+            ) : !datos ? (
+              <p className="ref-bajada">Cargando...</p>
+            ) : (
+              <>
+                <p className="ref-procesando">
+                  <i aria-hidden="true" />
+                  Procesando respuestas
+                </p>
+                <p className="ref-bajada">
+                  Les hicimos una segunda consulta a {datos.invitados} referentes del sector de los biocombustibles. Las respuestas están llegando: los
+                  resultados se publican acá, con nombre y apellido, cuando haya un número suficiente.
+                </p>
+              </>
+            )}
           </div>
         </div>
       </section>

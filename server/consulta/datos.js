@@ -475,6 +475,16 @@ export async function esLaClaveDeLaSegunda(clave) {
   return Boolean(valor) && clave === valor;
 }
 
+/**
+ * Lo que la página pública muestra de la segunda consulta mientras sus resultados van solo por el enlace privado
+ * (HDO, 4/12/2026: "lo mismo que estaba antes en Referentes cuando aún no se publicaba"): que se están procesando, y a
+ * cuántos se invitó. No entrega ninguna respuesta ni ningún nombre.
+ */
+export async function enEspera2() {
+  const { invitados } = await resultados(); // la misma cuenta de invitados de la primera, que en el sitio queda un minuto en memoria
+  return { estado: 'procesando', invitados, actualizado: new Date().toISOString() };
+}
+
 export async function resultados2({ demo = false } = {}) {
   if (demo) return deEjemplo2();
   const lista = await leerTodos();

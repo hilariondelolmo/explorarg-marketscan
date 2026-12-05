@@ -95,7 +95,8 @@ export default function App() {
           <Route path="/suscriptores/:seccion?/:id?" element={<Suscriptores />} />
           {/* La consulta «El ejercicio»: no está en el menú; se entra con el enlace personal */}
           <Route path="/ejercicio/:clave?" element={<Consulta />} />
-          <Route path="/referentes-de-la-industria" element={<Referentes />} />
+          {/* Sección con dos páginas (HDO, 4/12/2026): el resultado de la primera consulta y, en /ley-obliga-y-prohibe, el de la segunda */}
+          <Route path="/referentes-de-la-industria/:seccion?" element={<Referentes />} />
           <Route path="/tutoriales" element={<Tutoriales />} />
           <Route path="/acerca-de" element={<AcercaDe />} />
           <Route path="/export-grafico/:id" element={<ExportGrafico />} />

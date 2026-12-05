@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { AccesoCerrado, SinConsulta, entrar, esLaClaveDeLaSegunda, esLaClaveDelEstado, estado, guardarRespuesta, guardarRespuesta2, resultados, resultados2, rutaVideo } from '../server/consulta/datos.js';
+import { AccesoCerrado, SinConsulta, enEspera2, entrar, esLaClaveDeLaSegunda, esLaClaveDelEstado, estado, guardarRespuesta, guardarRespuesta2, resultados, resultados2, rutaVideo } from '../server/consulta/datos.js';
 
 /**
  * La consulta «El ejercicio» (HDO, 1/12/2026). El candado es la clave del enlace: sin una
@@ -13,6 +13,7 @@ import { AccesoCerrado, SinConsulta, entrar, esLaClaveDeLaSegunda, esLaClaveDelE
  * GET  /api/consulta?resumen=1          -> los resultados con nombres, cuando hay un mínimo de respuestas (&demo=1: personas inventadas, para ver la página)
  * GET  /api/consulta?resumen=1&estado=<clave al azar> -> el estado actual, sin esperar el mínimo, con el seguimiento persona por persona
  * GET  /api/consulta?resumen=2&segunda=<clave al azar> -> los resultados de la segunda consulta, solo con la clave del enlace privado (&demo=1: personas inventadas)
+ * GET  /api/consulta?resumen=2            -> sin la clave: solo que se están procesando y a cuántos se invitó (la página pública de la segunda)
  *
  * Los datos: en esta Mac, archivos fuera del repositorio; publicado, Firestore (server/consulta/datos.js).
  */
@@ -34,9 +35,10 @@ export default async function handler(req, res) {
     // Con `demo` devuelve las personas inventadas del modo de prueba.
     // Con `estado` y la clave al azar: lo que hay hasta ese momento, sin esperar el mínimo, y el seguimiento persona por
     // persona. Con una clave que no es, responde lo mismo que la página pública.
-    // La segunda consulta (4/12/2026): por ahora sus resultados se ven solo con el enlace privado. Sin la clave, nada.
+    // La segunda consulta (4/12/2026): sus resultados se ven solo con el enlace privado. Sin la clave (o con una que no
+    // es), la página pública muestra lo mismo que mostraba la primera antes de publicarse: que se están procesando.
     if (String(parametros.resumen) === '2') {
-      if (!(await esLaClaveDeLaSegunda(String(parametros.segunda ?? '')))) return invalido();
+      if (!(await esLaClaveDeLaSegunda(String(parametros.segunda ?? '')))) return res.status(200).json(await enEspera2());
       return res.status(200).json(await resultados2({ demo: Boolean(parametros.demo) }));
     }
     if (parametros.resumen) {
