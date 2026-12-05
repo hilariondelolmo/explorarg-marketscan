@@ -25,3 +25,15 @@ export function videoDeLaSegunda(clave) {
   if (import.meta.env.DEV) return { archivo: `/api/consulta?video=2${clave ? `&clave=${encodeURIComponent(clave)}` : ''}#t=0.1` };
   return null;
 }
+
+/**
+ * El mismo corto con el cierre para el público (HDO, 4/12/2026): termina en "las respuestas están en explorarg.com: pueden
+ * verlas ahí, o mostrarlas en su propio sitio". Es el que va en la página de resultados de la segunda consulta
+ * (Referentes); el de la página personal de cada referente (VIDEO_YOUTUBE_2) cierra mandando a las preguntas.
+ */
+export const VIDEO_YOUTUBE_2_PUBLICO = 'wMlvzHnjt-g';
+
+export function videoPublicoDeLaSegunda() {
+  if (VIDEO_YOUTUBE_2_PUBLICO) return { youtube: `https://www.youtube-nocookie.com/embed/${VIDEO_YOUTUBE_2_PUBLICO}?rel=0&playsinline=1` };
+  return videoDeLaSegunda();
+}

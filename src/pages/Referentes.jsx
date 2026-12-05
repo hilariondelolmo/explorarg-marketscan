@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 import SectionNav from '../components/SectionNav.jsx';
 import { SENADORES } from '../data/mapa-recinto.js';
 import { CAMBIOS, MOTIVOS, RAZONES_HECHAS, Video } from './Consulta.jsx';
-import { videoDeLaSegunda, videoDelEjercicio } from '../lib/consulta.js';
+import { videoDelEjercicio, videoPublicoDeLaSegunda } from '../lib/consulta.js';
 import { PREGUNTAS2, elegida } from '../lib/consulta2.js';
 import './Page.css';
 import './Referentes.css';
@@ -508,7 +508,7 @@ const pregunta2 = (id) => PREGUNTAS2.find((p) => p.id === id);
 function ResultadosSegunda({ clave, demo }) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(false);
-  const video = videoDeLaSegunda();
+  const video = videoPublicoDeLaSegunda(); // el corto con el cierre para el público, no el de la página personal
 
   // que los buscadores no la listen
   useEffect(() => {
@@ -857,6 +857,7 @@ export function Insertado() {
   const extra = `${parametros.get('segunda') ? `&segunda=${encodeURIComponent(parametros.get('segunda'))}` : ''}${parametros.get('demo') ? '&demo=1' : ''}`;
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(false);
+  const caja = useRef(null);
 
   // Dentro de otra página va siempre en tema claro, y los buscadores no la listan: el original es la página del sitio
   useEffect(() => {
@@ -887,9 +888,11 @@ export function Insertado() {
   // Le avisa su alto a la página que la contiene, para que el marco se pueda ajustar solo (el código con ajuste lo escucha)
   useEffect(() => {
     if (window.parent === window || typeof ResizeObserver === 'undefined') return undefined;
-    const avisar = () => window.parent.postMessage({ explorarg: 'alto', cual, alto: Math.ceil(document.documentElement.scrollHeight) }, '*');
+    // se mide el recuadro y no el documento: el documento nunca baja del alto del marco, y un recuadro corto
+    // («Procesando respuestas») dejaba un hueco debajo
+    const avisar = () => caja.current && window.parent.postMessage({ explorarg: 'alto', cual, alto: Math.ceil(caja.current.getBoundingClientRect().height) + 2 }, '*');
     const ojo = new ResizeObserver(avisar);
-    ojo.observe(document.body);
+    if (caja.current) ojo.observe(caja.current);
     avisar();
     return () => ojo.disconnect();
   }, [cual, datos]);
@@ -900,7 +903,7 @@ export function Insertado() {
   const callaron = listo ? datos.no_respondieron.length : 0;
   const pct = (x) => `${(x / datos.invitados) * 100}%`;
   return (
-    <div className="ref ref-insertado">
+    <div className="ref ref-insertado" ref={caja}>
       <div className="ref-hero">
         <p className="ref-kicker">{que.kicker}</p>
         <h1>{que.titulo}</h1>
