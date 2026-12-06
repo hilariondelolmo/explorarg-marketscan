@@ -27,11 +27,12 @@ export function videoDeLaSegunda(clave) {
 }
 
 /**
- * El mismo corto con el cierre para el público (HDO, 4/12/2026): termina en "las respuestas están en explorarg.com: pueden
- * verlas ahí, o mostrarlas en su propio sitio". Es el que va en la página de resultados de la segunda consulta
- * (Referentes); el de la página personal de cada referente (VIDEO_YOUTUBE_2) cierra mandando a las preguntas.
+ * El mismo corto con el cierre para el público (HDO, 4/12/2026; cierre nuevo del 6/12/2026): termina en "todo: quiénes
+ * respondieron, y quiénes no se animaron aún, en explorarg.com. Pueden verlo ahí, o mostrarlo en su propio sitio". Es el
+ * que va en la página de resultados de la segunda consulta (Referentes); el de la página personal de cada referente
+ * (VIDEO_YOUTUBE_2) cierra mandando a las preguntas.
  */
-export const VIDEO_YOUTUBE_2_PUBLICO = 'wMlvzHnjt-g';
+export const VIDEO_YOUTUBE_2_PUBLICO = 'Mg-gOLhy_uE';
 
 export function videoPublicoDeLaSegunda() {
   if (VIDEO_YOUTUBE_2_PUBLICO) return { youtube: `https://www.youtube-nocookie.com/embed/${VIDEO_YOUTUBE_2_PUBLICO}?rel=0&playsinline=1` };
