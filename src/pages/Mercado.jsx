@@ -17,6 +17,7 @@ import CupoUso from '../components/mercado/CupoUso.jsx';
 import EmpresaFicha from '../components/mercado/EmpresaFicha.jsx';
 import ComprasCupo from '../components/mercado/ComprasCupo.jsx';
 import VentasCupo from '../components/mercado/VentasCupo.jsx';
+import RankingVolumenes from '../components/mercado/RankingVolumenes.jsx';
 import ParticipacionChart from '../components/mercado/ParticipacionChart.jsx';
 import GruposAceiteras from '../components/mercado/GruposAceiteras.jsx';
 import MapaPlantas from '../components/mercado/MapaPlantas.jsx';
@@ -151,6 +152,11 @@ const SECTIONS = [
     intro: 'Las mismas ventas de cupo vistas desde quien vende: cuánto vendió cada grupo económico y cada elaboradora, mes a mes, a qué petroleras y desde qué provincias.',
     Comp: VentasCupo,
     encabezadoPropio: true, // fija encabezado y filtros al scrollear
+  },
+  {
+    id: 'ranking-volumenes', label: 'Ranking volúmenes', title: 'Ranking de volúmenes',
+    intro: 'Quién vende, produce, exporta o compra más, mes a mes y en el acumulado: elegí el volumen, cómo agruparlo y el período, y dale Reproducir para ver cómo cada uno sube o baja de puesto.',
+    Comp: RankingVolumenes,
   },
   {
     id: 'integradas', label: 'Categorías',
