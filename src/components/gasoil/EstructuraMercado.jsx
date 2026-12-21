@@ -22,7 +22,7 @@ const GRADOS = [['ambos', 'Grados 2 y 3'], ['2', 'Grado 2'], ['3', 'Grado 3']];
  * Réplica del tablero "MARKET STRUCTURE": un Sankey de cuatro tótems con el
  * volumen de gas oil (grados 2 y 3) del relevamiento SE 1104 por bandera →
  * canal de distribución → tipo de negocio → canal de comercialización, para
- * un mes, con la misma apertura que Precio surtidor (los ocho filtros; con
+ * un mes, con la misma apertura que Precio surtidor (los nueve filtros; con
  * operadores o estación, sus bocas). Decisiones HDO (16 y 17/09/2026): el ancho
  * es volumen (el workbook usaba precio promedio), el precio va en el tooltip
  * y en las tablas, y al pasar el mouse por una categoría de un tótem se marcan
@@ -40,7 +40,7 @@ export default function EstructuraMercado({ seccion }) {
   const paleta = useMemo(() => paletaSankey(C, theme, TIPOS_NEGOCIO, CANALES_COM, colorBandera), [C, theme]);
   const F = useRelevamiento({ modo: 'abierto' });
   const {
-    DX, listo, error, conOperador, etiquetaOperadores, mes, tipo, conv, cdN, ccN, tiposIdx, cambiarCd, cambiarCc, tipos, setTipos, disponibles,
+    DX, listo, error, porBoca, etiquetaEmpresas, mes, tipo, conv, cdN, ccN, tiposIdx, cambiarCd, cambiarCc, tipos, setTipos, disponibles,
     bandera, setBandera, fMes, fBase, fCanal, fBand, fProv, claves, etiquetaCanal, etiquetaFiltro, etiquetaProvincias,
   } = F;
   const [abiertos, alternar] = useCajas({ kpi: false, sankey: true, canal: false, tipo: false });
@@ -284,7 +284,7 @@ export default function EstructuraMercado({ seccion }) {
       {abiertos.kpi && datos && <div className="go-desplegable-cuerpo">{tarjetas}</div>}
       {!listo ? (
         <div className="section-placeholder">
-          {conOperador ? `Cargando los datos de ${etiquetaOperadores}…` : 'Cargando el relevamiento de precios (10 MB, una sola vez)…'}
+          {porBoca ? `Cargando los datos de ${etiquetaEmpresas}…` : 'Cargando el relevamiento de precios (10 MB, una sola vez)…'}
         </div>
       ) : (
         <>

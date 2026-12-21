@@ -39,6 +39,13 @@ Salidas:
 
 Uso:
     python3 scripts/regenerate_gasoil.py [--dry-run] [--glicerina-revisada]
+    python3 scripts/regenerate_gasoil.py --solo-bocas [--dry-run]
+
+--solo-bocas rehace solo los datos por boca (public/data/gasoil_bocas y
+gasoil_mes, y las listas de operadores, bocas y CUIT de gasoil_retail.json)
+sin tocar ningún otro archivo. Sirve para sumarles una columna sin esperar a
+la actualización mensual. No escribe nada si el relevamiento cambió desde lo
+publicado: las filas tienen que ser las mismas en las columnas que ya estaban.
 
 Lo llama también regenerate_data.py al final (las dos opciones valen igual
 desde ahí). No estima datos: si una validación falla, aborta.
@@ -359,14 +366,22 @@ def extraer_retail(hy, ix_mes, ix_prov, ix_band, ix_tn, ix_cc):
 
 
 N_PARTES = 96  # particiones de los datos por boca (una por operador, hash del índice)
-BOCA_COLS = ["mes", "boca", "op", "prov", "band", "cd", "tn", "cc", "w2", "s2", "c2", "n2", "e2", "w3", "s3", "c3", "n3"]
-MES_COLS = ["boca", "op", "band", "cd", "tn", "cc", "w2", "s2", "c2", "n2", "w3", "s3", "c3", "n3"]
+BOCA_COLS = ["mes", "boca", "op", "prov", "band", "cd", "tn", "cc", "w2", "s2", "c2", "n2", "e2", "w3", "s3", "c3", "n3", "cuit"]
+MES_COLS = ["boca", "op", "band", "cd", "tn", "cc", "w2", "s2", "c2", "n2", "w3", "s3", "c3", "n3", "cuit"]
 
 
-def extraer_bocas(hy, ix_mes, ix_prov, ix_band, ix_tn, ix_cc, geo):
+def extraer_bocas(hy, ix_mes, ix_prov, ix_band, ix_tn, ix_cc, geo, ix_op=None):
     """Precio y volumen de cada boca (Nro Inscripción) por mes, más el índice
-    de operadores y bocas. Devuelve (operadores, bocas, partes) donde partes
-    es una lista de N_PARTES diccionarios columnares (BOCA_COLS)."""
+    de operadores y bocas. Devuelve (operadores, bocas, partes, meses, cuits)
+    donde partes es una lista de N_PARTES diccionarios columnares (BOCA_COLS).
+
+    El CUIT va fila por fila (columna "cuit", índice en `cuits`) porque no sale
+    del nombre: el mismo CUIT figura con varios nombres de operador y hay
+    nombres con más de un CUIT. `cuits` = [cuit, operador principal (el de más
+    volumen en la serie), operadores con ese CUIT]: con esa lista la página
+    sabe qué particiones bajar al elegir un CUIT. Si una boca trae dos CUIT en
+    el mismo mes con el mismo operador, queda el mayor (MAX): así las filas
+    son las mismas que antes de sumar la columna."""
     rows = hy.query("p1104", f'''
       SELECT f, boca, op, prov, band, cd, tn, cc, loc, dir,
              SUM(CASE WHEN s2 IS NOT NULL AND v2 > 0 THEN v2 END) w2,
@@ -378,7 +393,8 @@ def extraer_bocas(hy, ix_mes, ix_prov, ix_band, ix_tn, ix_cc, geo):
              SUM(CASE WHEN s3 IS NOT NULL AND v3 > 0 THEN s3*v3 END)/NULLIF(SUM(CASE WHEN s3 IS NOT NULL AND v3 > 0 THEN v3 END),0) ps3,
              SUM(CASE WHEN c3 IS NOT NULL AND v3 > 0 THEN c3*v3 END)/NULLIF(SUM(CASE WHEN c3 IS NOT NULL AND v3 > 0 THEN v3 END),0) pc3,
              SUM(CASE WHEN n3 IS NOT NULL AND v3 > 0 THEN n3*v3 END)/NULLIF(SUM(CASE WHEN n3 IS NOT NULL AND v3 > 0 THEN v3 END),0) pn3,
-             SUM(CASE WHEN c3 IS NOT NULL AND v3 > 0 THEN v3 END) wc3
+             SUM(CASE WHEN c3 IS NOT NULL AND v3 > 0 THEN v3 END) wc3,
+             MAX(cuit) cuit
       FROM (
         SELECT "Fecha" f, "Nro Inscripción" boca, "Operador" op, "Provincia" prov, "Bandera" band,
                "Canal Distribución" cd, "Tipo Negocio" tn, "Canal de Comercialización" cc,
@@ -392,7 +408,9 @@ def extraer_bocas(hy, ix_mes, ix_prov, ix_band, ix_tn, ix_cc, geo):
       ) e
       GROUP BY 1,2,3,4,5,6,7,8,9,10
       ORDER BY 1,2''')
-    ix_op = Indice()
+    ix_op = ix_op or Indice()  # --solo-bocas lo trae sembrado con los operadores ya publicados
+    ix_cuit = Indice()
+    vol_cuit = defaultdict(lambda: defaultdict(int))  # índice de CUIT → operador → m3 de toda la serie
     bocas = {}   # id → [id, op, band, prov, localidad, direccion, lng, lat] (último mes visto)
     partes = [{c: [] for c in BOCA_COLS} for _ in range(N_PARTES)]
     meses = defaultdict(lambda: {c: [] for c in MES_COLS})  # fecha → columnas de las bocas relevadas ese mes
@@ -400,11 +418,12 @@ def extraer_bocas(hy, ix_mes, ix_prov, ix_band, ix_tn, ix_cc, geo):
     # orden entre corridas, y pasarlo a centavos() reescribía los 297 archivos
     cent = lambda x: int(round(float(x) * 100)) if x else 0
     n = 0
-    for (f, boca, op, prov, band, cd, tn, cc, loc, dir_, w2, ps2, pc2, pn2, wc2, w3, ps3, pc3, pn3, wc3) in rows:
+    for (f, boca, op, prov, band, cd, tn, cc, loc, dir_, w2, ps2, pc2, pn2, wc2, w3, ps3, pc3, pn3, wc3, cuit) in rows:
         if not (w2 or wc2 or w3 or wc3):
             continue
         boca = int(boca)
         o = ix_op(nfc_str(op) or "N/D")
+        cu = ix_cuit((cuit or "").strip() or "N/D")
         b = ix_band(BANDERA_ALIAS.get(band, band) or "BLANCA")
         pr = ix_prov(PROVINCIA_ALIAS.get(prov, prov) or "N/D")
         geo_pt = geo.get(boca)
@@ -417,15 +436,20 @@ def extraer_bocas(hy, ix_mes, ix_prov, ix_band, ix_tn, ix_cc, geo):
         P["w2"].append(int(wc2 or w2 or 0)); P["s2"].append(cent(ps2)); P["c2"].append(cent(pc2)); P["n2"].append(cent(pn2))
         P["e2"].append(1 if ps2 else 0)
         P["w3"].append(int(wc3 or w3 or 0)); P["s3"].append(cent(ps3)); P["c3"].append(cent(pc3)); P["n3"].append(cent(pn3))
+        P["cuit"].append(cu)
+        vol_cuit[cu][o] += P["w2"][-1] + P["w3"][-1]
         M = meses[ym(f)]
         M["boca"].append(boca); M["op"].append(o); M["band"].append(b)
         M["cd"].append(P["cd"][-1]); M["tn"].append(P["tn"][-1]); M["cc"].append(P["cc"][-1])
-        for c in ("w2", "s2", "c2", "n2", "w3", "s3", "c3", "n3"):
+        for c in ("w2", "s2", "c2", "n2", "w3", "s3", "c3", "n3", "cuit"):
             M[c].append(P[c][-1])
         n += 1
-    print(f"  bocas: {n} filas boca-mes · {len(bocas)} bocas · {len(ix_op.valores)} operadores · "
+    # operador principal de cada CUIT: el de más volumen (a igual volumen, el de índice menor)
+    cuits = [[c, max(sorted(vol_cuit[i]), key=lambda o: vol_cuit[i][o]), sorted(vol_cuit[i])]
+             for i, c in enumerate(ix_cuit.valores)]
+    print(f"  bocas: {n} filas boca-mes · {len(bocas)} bocas · {len(ix_op.valores)} operadores · {len(cuits)} CUIT · "
           f"{sum(1 for b in bocas.values() if b[6] is not None)} con coordenadas")
-    return ix_op.valores, [bocas[k] for k in sorted(bocas)], partes, meses
+    return ix_op.valores, [bocas[k] for k in sorted(bocas)], partes, meses, cuits
 
 
 def nfc_str(s):
@@ -869,7 +893,7 @@ def generar(dry=False):
         ix_prov, ix_band, ix_cc, ix_tn = Indice(), Indice(), Indice(), Indice()
         retail = extraer_retail(hy, ix_mes, ix_prov, ix_band, ix_tn, ix_cc)
         geo = extraer_geo(hy)
-        operadores, bocas, partes, por_mes = extraer_bocas(hy, ix_mes, ix_prov, ix_band, ix_tn, ix_cc, geo)
+        operadores, bocas, partes, por_mes, cuits = extraer_bocas(hy, ix_mes, ix_prov, ix_band, ix_tn, ix_cc, geo)
         # después del cruce y las bocas, así los índices nuevos (tipos o canales
         # que solo tienen naftas o kerosene) quedan al final de las listas
         productos_1104 = extraer_productos(lambda sql: hy.query("p1104", sql), DESDE, ix_mes, ix_tn, ix_cc)
@@ -1035,6 +1059,8 @@ def generar(dry=False):
         nota="precios en centavos de $/l (0 = sin dato); w = m3 ponderador; e2 = EESS con precio surtidor; "
              + NOTA_ESTACIONES,
         operadores=operadores,
+        cuits_campos="[cuit, operador principal (el de más volumen), operadores con ese cuit]; la columna cuit de gasoil_bocas y gasoil_mes es el índice en esta lista",
+        cuits=cuits,
         bocas_campos="[nro_inscripcion, operador, bandera, provincia, localidad, direccion, lng, lat]",
         bocas=bocas, partes=N_PARTES, partes_columnas=BOCA_COLS, mes_columnas=MES_COLS,
         **retail,
@@ -1096,7 +1122,84 @@ def generar(dry=False):
     escribir_bases_del_analista(dry)
 
 
+def solo_bocas(dry=False):
+    """Rehace los datos por boca y por mes sobre lo ya publicado, sin tocar el
+    resto. Los índices (meses, provincias, banderas, tipos, canales y
+    operadores) se siembran con las listas publicadas, así las filas quedan
+    comparables; si el relevamiento trae algo que lo publicado no tiene, o una
+    fila distinta en las columnas que ya estaban, corta sin escribir."""
+    precios = json.loads((OUT_DIR / "gasoil_precios.json").read_text(encoding="utf-8"))
+    retail = json.loads((PUB_DIR / "gasoil_retail.json").read_text(encoding="utf-8"))
+
+    def sembrado(valores):
+        ix = Indice()
+        for v in valores:
+            ix(v)
+        return ix
+    listas = dict(meses=precios["meses"], provincias=precios["provincias"], banderas=precios["banderas"],
+                  tipos=precios["tipos_negocio"], canales=precios["canales_comercializacion"],
+                  operadores=retail["operadores"])
+    ix = {k: sembrado(v) for k, v in listas.items()}
+    print("Gas oil, solo los datos por boca: leyendo el relevamiento…")
+    hy = Hyper()
+    try:
+        geo = extraer_geo(hy)
+        operadores, bocas, partes, por_mes, cuits = extraer_bocas(
+            hy, ix["meses"], ix["provincias"], ix["banderas"], ix["tipos"], ix["canales"], geo, ix["operadores"])
+    finally:
+        hy.close()
+    for k, v in listas.items():
+        check(len(ix[k].valores) == len(v),
+              f"el relevamiento trae {k} que lo publicado no tiene ({ix[k].valores[len(v):][:5]}): "
+              "cambió la fuente, hay que correr la regeneración completa")
+    # La ficha de cada boca (provincia y localidad del último mes visto) no se reescribe: unas
+    # pocas bocas sin coordenadas informan en varias provincias el mismo mes y la base no
+    # devuelve esas filas en un orden estable. Alcanza con que sean las mismas bocas.
+    check([b[0] for b in bocas] == [b[0] for b in retail["bocas"]],
+          "las bocas no son las publicadas: cambió la fuente, hay que correr la regeneración completa")
+
+    def mismas_de_antes(destino, nuevo):
+        """Las filas publicadas, en las columnas que ya tenían, son las del archivo nuevo."""
+        if not destino.exists():
+            return False
+        viejo = json.loads(destino.read_text(encoding="utf-8"))
+        return sorted(zip(*viejo.values())) == sorted(zip(*(nuevo[c] for c in viejo)))
+    archivos = [(PUB_DIR / "gasoil_bocas" / f"{k}.json", P) for k, P in enumerate(partes)]
+    archivos += [(PUB_DIR / "gasoil_mes" / f"{f}.json", M) for f, M in por_mes.items()]
+    distintos = [d.name for d, P in archivos if not mismas_de_antes(d, P)]
+    check(not distintos, f"{len(distintos)} archivo(s) por boca cambian en columnas ya publicadas ({distintos[:5]}): "
+                         "cambió la fuente, hay que correr la regeneración completa")
+    publicados = {a.name for carpeta in ("gasoil_bocas", "gasoil_mes") for a in (PUB_DIR / carpeta).glob("*.json")}
+    check(publicados == {d.name for d, _ in archivos}, "hay archivos por boca o por mes publicados que el relevamiento ya no trae")
+    print(f"  ✓ las {sum(len(P['mes']) for P in partes)} filas boca-mes son las publicadas en las columnas que ya estaban")
+
+    nuevo = {}
+    for k, v in retail.items():
+        if k in ("cuits_campos", "cuits", "generado"):
+            continue
+        nuevo[k] = v
+        if k == "operadores":
+            nuevo["cuits_campos"] = ("[cuit, operador principal (el de más volumen), operadores con ese cuit]; "
+                                     "la columna cuit de gasoil_bocas y gasoil_mes es el índice en esta lista")
+            nuevo["cuits"] = cuits
+    nuevo["partes_columnas"], nuevo["mes_columnas"] = BOCA_COLS, MES_COLS
+    escribir_publico("gasoil_retail.json", nuevo, dry)
+    escritos = 0
+    for destino, P in archivos:
+        if mismas_filas(destino, P):
+            continue
+        escritos += 1
+        if not dry:
+            destino.write_text(json.dumps(P, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"  {'[dry-run] ' if dry else '✓ '}{escritos} de {len(archivos)} archivos por boca y por mes reescritos")
+    escribir_bases_del_analista(dry)
+
+
 if __name__ == "__main__":
     check(VOL.exists(), "El volumen /Volumes/comun no está montado")
+    if "--solo-bocas" in sys.argv:
+        solo_bocas(dry="--dry-run" in sys.argv)
+        print("Gas oil: terminado.")
+        sys.exit(0)
     generar(dry="--dry-run" in sys.argv)
     print("Gas oil: terminado.")

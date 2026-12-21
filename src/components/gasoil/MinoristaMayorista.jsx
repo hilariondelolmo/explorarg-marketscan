@@ -28,7 +28,7 @@ const CANAL = [
 /**
  * Réplica del tablero "ARG GO MARKET BTB BTC": precio ponderado del gas oil
  * grado 2 y 3 en el canal minorista y en el mayorista, con la misma apertura
- * que Precio surtidor (los ocho filtros; con operadores o estación, sus bocas),
+ * que Precio surtidor (los nueve filtros; con operadores o estación, sus bocas),
  * y el gas oil importado (CIF). Para el precio sin impuestos se agrega el
  * "gas oil fósil": el precio neto del biodiesel que lleva mezclado, con la
  * mezcla real del mes y el precio 963 (fórmula del workbook).
@@ -37,7 +37,7 @@ export default function MinoristaMayorista({ seccion }) {
   const C = useChartColors();
   const F = useRelevamiento({ modo: 'abierto' });
   const {
-    DX, listo, error, conOperador, etiquetaOperadores, mes, setMes, mesAnterior, tipo, conv, cd, cdN, ccN, tiposIdx, cambiarCd, cambiarCc,
+    DX, listo, error, porBoca, etiquetaEmpresas, mes, setMes, mesAnterior, tipo, conv, cd, cdN, ccN, tiposIdx, cambiarCd, cambiarCc,
     fMes, fBase, fCanal, fBand, fProv, claves, etiquetaCanal, etiquetaFiltro, etiquetaProvincias, ambitoProv,
   } = F;
   const [abiertos, alternar] = useCajas({ kpi: false, graficos: true, importado: false, tabla: false });
@@ -251,7 +251,7 @@ export default function MinoristaMayorista({ seccion }) {
       {abiertos.kpi && kpi && <div className="go-desplegable-cuerpo">{tarjetas}</div>}
       {!listo ? (
         <div className="section-placeholder">
-          {conOperador ? `Cargando los datos de ${etiquetaOperadores}…` : 'Cargando el relevamiento de precios (10 MB, una sola vez)…'}
+          {porBoca ? `Cargando los datos de ${etiquetaEmpresas}…` : 'Cargando el relevamiento de precios (10 MB, una sola vez)…'}
         </div>
       ) : (
         <>

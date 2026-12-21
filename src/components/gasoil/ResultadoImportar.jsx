@@ -93,7 +93,7 @@ function Resultado({ D, F, seccion }) {
   const C = useChartColors();
   const {
     DX, listo, error, fBase, fBand, fProv, tiposIdx, tipos, setTipos, resumenTipos, disponibles, bandera, setBandera, banderasMes,
-    provincias, cambiarProvincias, resumenProvincias, etiquetaProvincias, bi, provIdx, opClave, boca,
+    provincias, cambiarProvincias, resumenProvincias, etiquetaProvincias, bi, provIdx, selClave, boca,
   } = F;
   const importadores = useMemo(
     () => D.importadores.map((im, i) => ({ ...im, i })).filter(({ i }) => i !== D.cammesa),
@@ -175,7 +175,7 @@ function Resultado({ D, F, seccion }) {
       out.set(fecha, { go2: g2, go3: g3, s2, ponderado });
     }
     return out;
-  }, [DX, listo, cds, tiposIdx, ccIdx, bi, provIdx, opClave, boca]);
+  }, [DX, listo, cds, tiposIdx, ccIdx, bi, provIdx, selClave, boca]);
 
   // Serie mensual desde el primer mes con importaciones de los importadores elegidos (no antes de mar-2010)
   const serie = useMemo(() => {

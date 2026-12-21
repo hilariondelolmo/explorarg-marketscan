@@ -398,14 +398,6 @@
   padding: 0 0.55rem;
   line-height: 1;
 }
-/* Siete filtros (secciones de volumen, sin tipo de precio): la misma fila sin
-   esa columna. Va dentro de un corte para no pisar los de pantalla angosta. */
-@media (min-width: 1101px) {
-  .go-filtros-7 {
-    grid-template-columns: 92fr 118fr 140fr 190fr 120fr 190fr 140fr;
-  }
-}
-
 /* Pantallas angostas: dos filas de cuatro filtros y, en celular, cuatro de
    dos. Tipo de negocio pasa a la última columna, así que su panel abre hacia
    la izquierda como el de provincias. */
@@ -433,10 +425,12 @@
     white-space: normal;
     overflow: visible;
   }
-  /* Con siete filtros, Tipo de negocio y Provincia caen en la columna
-     izquierda: sus paneles abren hacia la derecha */
+  /* En celular van de a dos. Con ocho filtros (sin Mes o sin Tipo de precio)
+     Tipo de negocio cae en la columna izquierda; con los nueve, Provincia:
+     sus paneles abren hacia la derecha */
   .go-filtros-7 .go-f-tipos .mh-dropdown-panel,
-  .go-filtros-7 .go-f-prov .mh-dropdown-panel {
+  .go-filtros-sin-mes .go-f-tipos .mh-dropdown-panel,
+  .go-filtros-rel:not(.go-filtros-7):not(.go-filtros-sin-mes) .go-f-prov .mh-dropdown-panel {
     left: 0;
     right: auto;
   }
@@ -569,8 +563,8 @@
   cursor: pointer;
 }
 
-/* --- Operador: desplegable de casillas con caja de búsqueda (son más de
-   cinco mil). Con operadores tildados, la cruz ocupa el lugar de la flecha
+/* --- Operador y CUIT: desplegable de casillas con caja de búsqueda (son
+   miles). Con opciones tildadas, la cruz ocupa el lugar de la flecha
    del botón y los suelta a todos. Es la anteúltima columna de la fila: el
    panel abre hacia la izquierda --- */
 .go-op-caja {
@@ -653,16 +647,83 @@
   font-size: 0.75rem;
   padding: 0.4rem 0.6rem;
 }
-@media (max-width: 720px) {
-  /* En celular Operador cae en la columna izquierda (derecha sin Mes o sin
-     Tipo de precio): el panel abre hacia el lado que tiene lugar */
-  .go-filtro .mh-dropdown-panel.go-op-panel {
+/* --- Fila del relevamiento con CUIT (21/12/2026): nueve filtros, u ocho en
+   las páginas sin Mes o sin Tipo de precio. Operador y CUIT van juntos antes
+   de Provincia; sus paneles (400 px) abren hacia la izquierda salvo donde
+   caen en las primeras columnas. Dos clases para ganarle a la regla base de
+   .go-filtros sin depender del orden del archivo --- */
+/* Los nueve entran en una fila recién con el contenedor a todo su ancho
+   (1.280 px): más angosto, el mes y el CUIT se cortaban */
+@media (min-width: 1280px) {
+  .go-filtros.go-filtros-rel {
+    grid-template-columns: 94fr 165fr 100fr 130fr 150fr 100fr 124fr 144fr 118fr;
+  }
+}
+@media (min-width: 1101px) {
+  .go-filtros.go-filtros-rel.go-filtros-7 {
+    grid-template-columns: 94fr 100fr 130fr 150fr 105fr 134fr 144fr 118fr;
+  }
+  .go-filtros.go-filtros-rel.go-filtros-sin-mes {
+    grid-template-columns: 150fr 100fr 128fr 150fr 100fr 130fr 144fr 116fr;
+  }
+}
+/* Nueve filtros en pantallas medianas: dos filas, de cinco y de cuatro.
+   Tipo de negocio es la cuarta columna (abre hacia la izquierda); Operador y
+   CUIT, la segunda y la tercera de la fila de abajo (abren hacia la derecha) */
+@media (min-width: 721px) and (max-width: 1279px) {
+  .go-filtros.go-filtros-rel:not(.go-filtros-7):not(.go-filtros-sin-mes) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .go-filtros-rel:not(.go-filtros-7):not(.go-filtros-sin-mes) .go-f-tipos .mh-dropdown-panel {
+    left: auto;
+    right: 0;
+    /* no pasa del borde izquierdo: como mucho, las cuatro columnas que tiene a su izquierda */
+    max-width: calc((100vw - 2 * var(--gutter)) * 0.8);
+  }
+  .go-filtros-rel:not(.go-filtros-7):not(.go-filtros-sin-mes) .go-f-tipos .mh-dropdown-item {
+    height: auto;
+    white-space: normal;
+    overflow: visible;
+  }
+  .go-filtros-rel:not(.go-filtros-7):not(.go-filtros-sin-mes) .go-f-op .mh-dropdown-panel.go-op-panel,
+  .go-filtros-rel:not(.go-filtros-7):not(.go-filtros-sin-mes) .go-f-cuit .mh-dropdown-panel.go-op-panel {
     left: 0;
     right: auto;
+  }
+}
+/* Ocho filtros en dos filas de cuatro: Operador es la segunda columna y Tipo
+   de negocio la tercera (su panel, como mucho, las tres columnas hasta ahí) */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .go-filtros-rel.go-filtros-7 .go-f-tipos .mh-dropdown-panel,
+  .go-filtros-rel.go-filtros-sin-mes .go-f-tipos .mh-dropdown-panel {
+    max-width: calc((100vw - 2 * var(--gutter)) * 0.75);
+  }
+  .go-filtros-rel.go-filtros-7 .go-f-tipos .mh-dropdown-item,
+  .go-filtros-rel.go-filtros-sin-mes .go-f-tipos .mh-dropdown-item {
+    height: auto;
+    white-space: normal;
+    overflow: visible;
+  }
+  .go-filtros-rel.go-filtros-7 .go-f-op .mh-dropdown-panel.go-op-panel,
+  .go-filtros-rel.go-filtros-sin-mes .go-f-op .mh-dropdown-panel.go-op-panel {
+    left: 0;
+    right: auto;
+  }
+}
+/* En celular, de a dos y con el panel al ancho de la pantalla: con nueve
+   filtros Operador queda a la izquierda y CUIT a la derecha; con ocho, al revés */
+@media (max-width: 720px) {
+  .go-filtro .mh-dropdown-panel.go-op-panel {
     width: calc(100vw - 2 * var(--gutter));
   }
-  .go-filtros-7 .go-f-op .mh-dropdown-panel.go-op-panel,
-  .go-filtros-sin-mes .go-f-op .mh-dropdown-panel.go-op-panel {
+  .go-filtros-rel .go-f-op .mh-dropdown-panel.go-op-panel,
+  .go-filtros-rel.go-filtros-7 .go-f-cuit .mh-dropdown-panel.go-op-panel,
+  .go-filtros-rel.go-filtros-sin-mes .go-f-cuit .mh-dropdown-panel.go-op-panel {
+    left: 0;
+    right: auto;
+  }
+  .go-filtros-rel.go-filtros-7 .go-f-op .mh-dropdown-panel.go-op-panel,
+  .go-filtros-rel.go-filtros-sin-mes .go-f-op .mh-dropdown-panel.go-op-panel {
     left: auto;
     right: 0;
   }
@@ -1154,11 +1215,6 @@
 
 /* --- Precios comparados (/gas-oil/biodiesel): ocho gráficos chicos en dos
    filas, cada uno con su tarjeta de variación al costado --- */
-@media (min-width: 1101px) {
-  .go-filtros-sin-mes {
-    grid-template-columns: 180fr 118fr 140fr 190fr 120fr 190fr 140fr;
-  }
-}
 /* --- Precios comparados: segunda fila con el nombre arriba (Intervalo con sus
    tres controles, Presidencia, Unidad, Moneda, Valores), pedido de HDO del
    08/10/2026 --- */

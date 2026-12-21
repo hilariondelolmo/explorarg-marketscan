@@ -1,6 +1,6 @@
 // Piezas compartidas por las secciones del mercado de gas oil que abren el
 // relevamiento SE 1104 con la misma apertura que Precio surtidor: el estado de
-// los ocho filtros y la carga de los datos finos (useRelevamiento), la fila de
+// los nueve filtros y la carga de los datos finos (useRelevamiento), la fila de
 // filtros, el encabezado dentro del bloque fijo y la fila de cajas
 // desplegables cuyos cuerpos abren debajo (estructura aprobada por HDO el
 // 16/09/2026 para Precio surtidor y extendida a Estructura del mercado y
@@ -44,14 +44,15 @@ export const ACCIONES_PROVINCIA = [
 export const mismas = (set, lista) => set.size === lista.length && lista.every((p) => set.has(p));
 // Búsqueda de operadores: sin tildes ni mayúsculas
 const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const TOPE_OPERADORES = 60; // operadores sin tildar que lista el desplegable a la vez
+const TOPE_OPERADORES = 60; // opciones sin tildar que lista a la vez el desplegable de operadores o de CUIT
 
-// Las filas de los operadores elegidos, de las particiones que los traen, en
-// un solo juego de columnas ordenado por mes como cada partición
-function juntarPartes(partes, columnas, ops) {
+// Las filas de los operadores y los CUIT elegidos (`cumple`), de las
+// particiones que las traen, en un solo juego de columnas ordenado por mes
+// como cada partición
+function juntarPartes(partes, columnas, cumple) {
   const filas = [];
   partes.forEach((d, j) => {
-    for (let i = 0; i < d.op.length; i++) if (ops.has(d.op[i])) filas.push([d.mes[i], j, i]);
+    for (let i = 0; i < d.op.length; i++) if (cumple(d, i)) filas.push([d.mes[i], j, i]);
   });
   if (partes.length > 1) filas.sort((x, y) => x[0] - y[0]);
   const datos = {};
@@ -60,7 +61,7 @@ function juntarPartes(partes, columnas, ops) {
 }
 
 /**
- * Estado de los ocho filtros del relevamiento y carga de los datos finos
+ * Estado de los nueve filtros del relevamiento y carga de los datos finos
  * (public/data/gasoil_retail.json; con operadores o estación, sus particiones
  * por boca). Devuelve el estado, los manejadores, los predicados de filtro sobre
  * el índice de fila y las etiquetas que describen la selección.
@@ -69,7 +70,10 @@ function juntarPartes(partes, columnas, ops) {
  * país); con menos, todo se calcula sobre el conjunto tildado. Operador
  * también (HDO, 21/12/2026): sin ninguno tildado son todos; con uno o más,
  * los tildados se tratan como un solo grupo (los volúmenes se suman y los
- * precios se ponderan por el volumen de todas sus bocas).
+ * precios se ponderan por el volumen de todas sus bocas). CUIT es igual
+ * (HDO, 21/12/2026) y trae la empresa entera aunque figure con varios nombres
+ * de operador; con operadores y CUIT tildados a la vez queda lo que cumple
+ * las dos cosas, como con los demás filtros.
  *
  *   modo 'surtidor' (tablero PRECIO SURTIDOR): arranca en minorista, seis tipos
  *        de bocas/estación, al público y precio surtidor; al cambiar el canal de
@@ -94,10 +98,11 @@ export function useRelevamiento({ modo = 'surtidor', conMes = false } = {}) {
   const [cc, setCc] = useState(!abierto && CC_PUBLICO >= 0 ? String(CC_PUBLICO) : TODAS);
   const [bandera, setBandera] = useState(TODAS);
   const [operadores, setOperadores] = useState(() => new Set()); // índices en D.operadores; vacío = todos
+  const [cuits, setCuits] = useState(() => new Set()); // índices en D.cuits; vacío = todos
   const [boca, setBoca] = useState(null);         // nro de inscripción de la estación
   const [provincias, setProvincias] = useState(() => new Set(PROVINCIAS_FILTRO)); // provincias tildadas: abre con todas
   const [baseProv, setBaseProv] = useState(PROVINCIAS_FILTRO); // adonde vuelve el mapa al soltar: Todas o Sin Zona Fría
-  const [parte, setParte] = useState(null);       // { clave, datos }: filas por boca de los operadores elegidos
+  const [parte, setParte] = useState(null);       // { clave, datos }: filas por boca de los operadores y CUIT elegidos
   const [mesDatos, setMesDatos] = useState(null); // { f, datos }: bocas relevadas en el mes elegido
 
   useEffect(() => {
@@ -112,18 +117,25 @@ export function useRelevamiento({ modo = 'surtidor', conMes = false } = {}) {
   }, []);
 
   // Particiones de los operadores elegidos (o del operador de la estación
-  // elegida): se bajan las que hagan falta y se juntan sus filas
+  // elegida) o, sin operadores, las de los operadores de los CUIT elegidos:
+  // se bajan las que hagan falta y se juntan las filas que cumplen
   const opClave = useMemo(() => [...operadores].sort((x, y) => x - y).join(','), [operadores]);
+  const cuitClave = useMemo(() => [...cuits].sort((x, y) => x - y).join(','), [cuits]);
+  const selClave = `${opClave}|${cuitClave}`;
   const conOperador = operadores.size > 0;
+  const conCuit = cuits.size > 0;
+  const porBoca = conOperador || conCuit; // los datos vienen por boca, no del cruce general
   useEffect(() => {
-    if (!conOperador || !D) return undefined;
+    if (!porBoca || !D) return undefined;
     let vivo = true;
-    const ks = [...new Set([...operadores].map((o) => o % D.partes))];
+    const ops = conOperador ? [...operadores] : [...cuits].flatMap((c) => D.cuits[c][2]);
+    const ks = [...new Set(ops.map((o) => o % D.partes))];
+    const cumple = (d, i) => (!conOperador || operadores.has(d.op[i])) && (!conCuit || cuits.has(d.cuit[i]));
     Promise.all(ks.map(cargarParte))
-      .then((partes) => { if (vivo) setParte({ clave: opClave, datos: juntarPartes(partes, D.partes_columnas, operadores) }); })
+      .then((partes) => { if (vivo) setParte({ clave: selClave, datos: juntarPartes(partes, D.partes_columnas, cumple) }); })
       .catch((e) => setError(e.message));
     return () => { vivo = false; };
-  }, [opClave, D]);
+  }, [selClave, D]);
 
   const tipo = tipoPrecio(tipoId);
   const mi = IDX_MES.get(mes);
@@ -140,12 +152,24 @@ export function useRelevamiento({ modo = 'surtidor', conMes = false } = {}) {
 
   const OPERADORES = D?.operadores || [];
   const BOCAS = useMemo(() => new Map((D?.bocas || []).map((b) => [b[0], b])), [D]);
-  // [nombre, índice, nombre para buscar], por orden alfabético
+  const CUITS = D?.cuits || []; // [cuit, operador principal, operadores con ese cuit]
+  // Opciones de los desplegables: [rótulo, índice, texto donde se busca,
+  // comienzos que suben la opción al principio]. Operadores por orden
+  // alfabético; los CUIT, por el nombre de su operador principal, y se
+  // encuentran por el número (con o sin guiones) o por cualquiera de sus nombres
   const operadoresOrden = useMemo(
-    () => OPERADORES.map((n, i) => [n, i, sinTildes(n)]).sort((x, y) => x[0].localeCompare(y[0])), [OPERADORES],
+    () => OPERADORES.map((n, i) => [n, i, sinTildes(n), [sinTildes(n)]]).sort((x, y) => x[0].localeCompare(y[0])), [OPERADORES],
   );
-  // Datos efectivos: el cruce general o, con operadores/estación, sus filas por boca
-  const DX = conOperador ? (parte && parte.clave === opClave ? parte.datos : null) : D;
+  const cuitsOrden = useMemo(() => CUITS.map(([c, principal, ops], i) => {
+    const corrido = c.replace(/-/g, '');
+    const nombre = OPERADORES[principal] || '';
+    return [
+      `${c} · ${nombre}${ops.length > 1 ? ` (${ops.length} nombres)` : ''}`, i,
+      sinTildes(`${c} ${corrido} ${ops.map((o) => OPERADORES[o]).join(' ')}`), [c, corrido, sinTildes(nombre)],
+    ];
+  }).sort((x, y) => x[3][2].localeCompare(y[3][2])), [CUITS, OPERADORES]);
+  // Datos efectivos: el cruce general o, con operadores/CUIT/estación, sus filas por boca
+  const DX = porBoca ? (parte && parte.clave === selClave ? parte.datos : null) : D;
   const listo = DX != null;
 
   // Opciones disponibles según el canal de distribución elegido
@@ -179,13 +203,18 @@ export function useRelevamiento({ modo = 'surtidor', conMes = false } = {}) {
     setCc(v);
     if (v !== String(CC_PUBLICO) && tipoId === 'surtidor') setTipoId('con_imp');
   };
-  // Cambiar los operadores tildados suelta la estación elegida
+  // Cambiar los operadores o los CUIT tildados suelta la estación elegida
   const cambiarOperadores = (n) => {
     setOperadores(n);
     setBoca(null);
   };
-  // Clic en una estación del mapa: si su operador ya está tildado se conserva
-  // la selección; si no, queda ese solo
+  const cambiarCuits = (n) => {
+    setCuits(n);
+    setBoca(null);
+  };
+  // Clic en una estación del mapa: si su operador ya está tildado (o solo hay
+  // CUIT tildados, y la estación es de uno de ellos) se conserva la
+  // selección; si no, queda su operador solo
   const elegirBoca = (id) => {
     if (id === boca) {
       setBoca(null);
@@ -194,7 +223,7 @@ export function useRelevamiento({ modo = 'surtidor', conMes = false } = {}) {
     const b = BOCAS.get(id);
     if (!b) return;
     setBoca(id);
-    if (!operadores.has(b[1])) setOperadores(new Set([b[1]]));
+    if (conOperador ? !operadores.has(b[1]) : !conCuit) setOperadores(new Set([b[1]]));
   };
   // La base es la última selección prearmada que quedó tildada (Todas o Sin Zona Fría)
   const cambiarProvincias = (n) => {
@@ -220,14 +249,14 @@ export function useRelevamiento({ modo = 'surtidor', conMes = false } = {}) {
   };
 
   // Filtros combinables sobre el índice de fila
-  // (con operadores, DX ya trae solo las filas de los tildados)
-  const fBase = (i) => !conOperador || boca == null || DX.boca[i] === boca;
+  // (con operadores o CUIT, DX ya trae solo las filas de los tildados)
+  const fBase = (i) => !porBoca || boca == null || DX.boca[i] === boca;
   const fCanal = (i) => fBase(i) && (cdN == null || DX.cd[i] === cdN) && tiposIdx.has(DX.tn[i]) && (ccN == null || DX.cc[i] === ccN);
   const fBand = (i) => bi == null || DX.band[i] === bi;
   const fProv = (i) => provIdx == null || provIdx.has(DX.prov[i]);
   const fMes = (i) => DX.mes[i] === mi;
   const conv = (v, f = mes) => convertir(v, f, tipo);
-  const claves = [DX, mi, cdN, tiposIdx, ccN, bi, provIdx, tipo, opClave, boca];
+  const claves = [DX, mi, cdN, tiposIdx, ccN, bi, provIdx, tipo, selClave, boca];
 
   // Banderas con datos en el mes para la selección de canales (opciones del filtro)
   const banderasMes = useMemo(() => {
@@ -257,13 +286,26 @@ export function useRelevamiento({ modo = 'surtidor', conMes = false } = {}) {
   const cuantosOp = `${fmt.int(operadores.size)} operadores`;
   const etiquetaOperadores = !conOperador ? '' : nombresOp.length && nombresOp.length <= 3 ? nombresOp.join(' + ') : cuantosOp;
   const resumenOperadores = !conOperador ? 'Todos' : nombresOp.length === 1 ? nombresOp[0] : cuantosOp;
+  // CUIT tildados: uno solo va con el nombre de su operador principal; hasta
+  // tres, los números; si son más, la cantidad
+  const numerosCuit = useMemo(() => (CUITS.length ? [...cuits].map((c) => CUITS[c][0]).sort() : []), [cuits, CUITS]);
+  const cuantosCuit = `${fmt.int(cuits.size)} CUIT`;
+  const unCuit = cuits.size === 1 && CUITS.length ? CUITS[[...cuits][0]] : null;
+  const etiquetaCuits = !conCuit ? '' : unCuit ? `CUIT ${unCuit[0]} (${OPERADORES[unCuit[1]]})`
+    : numerosCuit.length && numerosCuit.length <= 3 ? `CUIT ${numerosCuit.join(' + ')}` : cuantosCuit;
+  const resumenCuits = !conCuit ? 'Todos' : unCuit ? unCuit[0] : cuantosCuit;
+  // Lo elegido en Operador y en CUIT, para los carteles de carga y el mapa
+  const etiquetaEmpresas = [etiquetaOperadores, etiquetaCuits].filter(Boolean).join(' · ');
   const etiquetaFiltro = [
     bandera !== TODAS && bandera,
-    etiquetaOperadores,
+    etiquetaEmpresas,
     bocaSel && `${bocaSel[5]}, ${bocaSel[4]}`,
     etiquetaProvincias,
   ].filter(Boolean).join(' · ');
-  const ambito = bocaSel ? 'Estación' : !conOperador ? 'País' : operadores.size === 1 ? 'Operador' : cuantosOp;
+  const ambito = bocaSel ? 'Estación' : !porBoca ? 'País'
+    : conOperador && conCuit ? 'Operador y CUIT'
+      : conOperador ? (operadores.size === 1 ? 'Operador' : cuantosOp)
+        : cuits.size === 1 ? 'CUIT' : cuantosCuit;
   // Ámbito de los valores que responden al filtro de provincia: "País" solo con todas tildadas
   const ambitoProv = ambito === 'País' && conProvincias ? etiquetaProvincias : ambito;
   const resumenTipos = tipos.size === disponibles.tipos.length || tipos.size >= TIPOS_NEGOCIO.length
@@ -275,7 +317,8 @@ export function useRelevamiento({ modo = 'surtidor', conMes = false } = {}) {
     D, DX, listo, error, OPERADORES, BOCAS, operadoresOrden, disponibles, resumenTipos, banderasMes,
     mes, setMes, mi, mesAnterior, tipoId, setTipoId, tipo, cd, cambiarCd, cdN, tipos, setTipos, tiposIdx,
     cc, cambiarCc, ccN, bandera, setBandera, bi, operadores, cambiarOperadores, conOperador, opClave,
-    etiquetaOperadores, resumenOperadores,
+    etiquetaOperadores, resumenOperadores, cuits, cambiarCuits, conCuit, cuitsOrden, resumenCuits, etiquetaCuits,
+    porBoca, selClave, etiquetaEmpresas,
     boca, elegirBoca, bocaSel, mesDatos,
     provincias, cambiarProvincias, provIdx, conProvincias, elegirProvincia, etiquetaProvincias, resumenProvincias,
     fBase, fCanal, fBand, fProv, fMes, conv, claves, etiquetaCanal, etiquetaFiltro, ambito, ambitoProv,
@@ -290,17 +333,18 @@ export function useCajas(inicial) {
 }
 
 /**
- * Fila única de los ocho filtros del relevamiento, con el título arriba
+ * Fila única de los nueve filtros del relevamiento, con el título arriba
  * alineado al borde del control (orden del tablero PRECIO SURTIDOR).
  */
 export function FiltrosRelevamiento({ F, sinTipoPrecio = false, sinMes = false, tiposPrecio = TIPOS_PRECIO, soloMesesConPrecio = false }) {
   const {
     mes, setMes, tipoId, setTipoId, cd, cambiarCd, disponibles, tipos, setTipos, resumenTipos,
     cc, cambiarCc, bandera, setBandera, banderasMes, operadores, cambiarOperadores, resumenOperadores, operadoresOrden,
+    cuits, cambiarCuits, resumenCuits, cuitsOrden,
     provincias, cambiarProvincias, resumenProvincias,
   } = F;
   return (
-    <div className={`go-filtros${sinTipoPrecio ? ' go-filtros-7' : ''}${sinMes ? ' go-filtros-sin-mes' : ''}`}>
+    <div className={`go-filtros go-filtros-rel${sinTipoPrecio ? ' go-filtros-7' : ''}${sinMes ? ' go-filtros-sin-mes' : ''}`}>
       {/* Precios comparados no elige un mes: el intervalo va aparte */}
       {!sinMes && (
         <div className="go-filtro go-f-mes">
@@ -348,7 +392,11 @@ export function FiltrosRelevamiento({ F, sinTipoPrecio = false, sinMes = false, 
       </div>
       <div className="go-filtro go-f-op">
         <span className="go-filtro-label">Operador</span>
-        <DropdownOperadores opciones={operadoresOrden} seleccion={operadores} resumen={resumenOperadores} onCambiar={cambiarOperadores} />
+        <DropdownBuscable id="go-op" opciones={operadoresOrden} seleccion={operadores} resumen={resumenOperadores} onCambiar={cambiarOperadores} textos={TEXTOS_OPERADOR} />
+      </div>
+      <div className="go-filtro go-f-cuit">
+        <span className="go-filtro-label">CUIT</span>
+        <DropdownBuscable id="go-cuit" opciones={cuitsOrden} seleccion={cuits} resumen={resumenCuits} onCambiar={cambiarCuits} textos={TEXTOS_CUIT} />
       </div>
       <div className="go-filtro go-f-prov">
         <span className="go-filtro-label">Provincia</span>
@@ -474,15 +522,25 @@ export function DropdownMulti({
   );
 }
 
+const TEXTOS_OPERADOR = {
+  buscar: (n) => `Buscar entre ${fmt.int(n)} operadores`, rotulo: 'Buscar operador', quitar: 'Volver a todos los operadores',
+  ninguno: 'Ningún operador con ese nombre.', noMas: 'No hay más operadores con ese nombre.', acotar: 'escribí parte del nombre para acotar.',
+};
+const TEXTOS_CUIT = {
+  buscar: (n) => `Buscar entre ${fmt.int(n)} CUIT: número o nombre`, rotulo: 'Buscar CUIT', quitar: 'Volver a todos los CUIT',
+  ninguno: 'Ningún CUIT con ese número o nombre.', noMas: 'No hay más CUIT con ese número o nombre.', acotar: 'escribí el número o parte del nombre para acotar.',
+};
+
 /**
- * Operador: multi-selección con casillas como los demás, pero con caja de
- * búsqueda porque son más de cinco mil. Arriba quedan siempre los tildados;
- * debajo, los que coinciden con lo escrito (todas las palabras, sin tildes ni
- * mayúsculas; primero los que empiezan así), hasta TOPE_OPERADORES. Sin ninguno tildado no hay filtro. La
- * cruz del botón los suelta a todos. `opciones` = [nombre, índice, nombre
- * para buscar], por orden alfabético; `seleccion` = índices tildados.
+ * Operador y CUIT: multi-selección con casillas como los demás, pero con caja
+ * de búsqueda porque son miles. Arriba quedan siempre los tildados; debajo,
+ * los que coinciden con lo escrito (todas las palabras, sin tildes ni
+ * mayúsculas; primero los que empiezan así), hasta TOPE_OPERADORES. Sin
+ * ninguno tildado no hay filtro. La cruz del botón los suelta a todos.
+ * `opciones` = [rótulo, índice, texto donde se busca, comienzos], ya
+ * ordenadas; `seleccion` = índices tildados; `textos` = los carteles.
  */
-export function DropdownOperadores({ opciones, seleccion, resumen, onCambiar }) {
+export function DropdownBuscable({ id, opciones, seleccion, resumen, onCambiar, textos }) {
   const [abierto, setAbierto] = useState(false);
   const [texto, setTexto] = useState('');
   const ref = useRef(null);
@@ -502,12 +560,13 @@ export function DropdownOperadores({ opciones, seleccion, resumen, onCambiar }) 
   const palabras = sinTildes(texto).split(/\s+/).filter(Boolean);
   const tildados = useMemo(() => opciones.filter(([, i]) => seleccion.has(i)), [opciones, seleccion]);
   // Primero los que empiezan con lo escrito ("ypf s" trae YPF S.A. antes que
-  // las estaciones de servicio YPF); el resto, por orden alfabético
+  // las estaciones de servicio YPF); el resto, en el orden de las opciones
   const coinciden = useMemo(() => {
     const hay = opciones.filter(([, i, b]) => !seleccion.has(i) && palabras.every((p) => b.includes(p)));
     const inicio = palabras.join(' ');
     if (!inicio) return hay;
-    return [...hay.filter(([, , b]) => b.startsWith(inicio)), ...hay.filter(([, , b]) => !b.startsWith(inicio))];
+    const empieza = ([, , , comienzos]) => comienzos.some((c) => c.startsWith(inicio));
+    return [...hay.filter(empieza), ...hay.filter((o) => !empieza(o))];
   }, [opciones, seleccion, texto]);
   const toggle = (i) => {
     const n = new Set(seleccion);
@@ -523,18 +582,18 @@ export function DropdownOperadores({ opciones, seleccion, resumen, onCambiar }) 
   const resto = coinciden.length - TOPE_OPERADORES;
   return (
     <div className="mh-dropdown go-op-caja" ref={ref}>
-      <button type="button" id="go-op" className={`empresa-select mh-dropdown-boton ${abierto ? 'abierto' : ''}${seleccion.size ? ' go-op-con' : ''}`}
-        onClick={() => { if (!abierto) setTexto(''); setAbierto((v) => !v); }} aria-expanded={abierto} title={seleccion.size > 1 ? tildados.map(([n]) => n).join(' + ') : undefined}>
+      <button type="button" id={id} className={`empresa-select mh-dropdown-boton ${abierto ? 'abierto' : ''}${seleccion.size ? ' go-op-con' : ''}`}
+        onClick={() => { if (!abierto) setTexto(''); setAbierto((v) => !v); }} aria-expanded={abierto} title={seleccion.size ? tildados.map(([n]) => n).join(' + ') : undefined}>
         <span>{resumen}</span><span className="mh-dropdown-caret">▾</span>
       </button>
       {seleccion.size > 0 && (
-        <button type="button" className="go-op-limpiar" aria-label="Quitar los operadores" title="Volver a todos los operadores" onClick={() => onCambiar(new Set())}>×</button>
+        <button type="button" className="go-op-limpiar" aria-label={textos.quitar} title={textos.quitar} onClick={() => onCambiar(new Set())}>×</button>
       )}
       {abierto && (
         <div className="mh-dropdown-panel go-op-panel">
           <input
             className="empresa-select go-op-buscar" type="search" value={texto} autoFocus autoComplete="off"
-            placeholder={`Buscar entre ${fmt.int(opciones.length)} operadores`} aria-label="Buscar operador"
+            placeholder={textos.buscar(opciones.length)} aria-label={textos.rotulo}
             onChange={(e) => setTexto(e.target.value)}
           />
           <div className="go-tipos-acciones">
@@ -547,10 +606,10 @@ export function DropdownOperadores({ opciones, seleccion, resumen, onCambiar }) 
             {coinciden.slice(0, TOPE_OPERADORES).map(casilla)}
             {!coinciden.length && palabras.length > 0 && (
               <div className="go-op-nota">
-                {tildados.some(([, , t]) => palabras.every((w) => t.includes(w))) ? 'No hay más operadores con ese nombre.' : 'Ningún operador con ese nombre.'}
+                {tildados.some(([, , t]) => palabras.every((w) => t.includes(w))) ? textos.noMas : textos.ninguno}
               </div>
             )}
-            {resto > 0 && <div className="go-op-nota">y {fmt.int(resto)} más: escribí parte del nombre para acotar.</div>}
+            {resto > 0 && <div className="go-op-nota">y {fmt.int(resto)} más: {textos.acotar}</div>}
           </div>
         </div>
       )}

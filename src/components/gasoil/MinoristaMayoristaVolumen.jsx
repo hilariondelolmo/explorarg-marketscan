@@ -45,7 +45,7 @@ export default function MinoristaMayoristaVolumen({ seccion }) {
   const C = useChartColors();
   const F = useRelevamiento({ modo: 'abierto' });
   const {
-    D, DX, listo, error, conOperador, etiquetaOperadores, mes, setMes, mesAnterior, cd, cdN, ccN, tiposIdx, cambiarCd, cambiarCc,
+    D, DX, listo, error, porBoca, etiquetaEmpresas, mes, setMes, mesAnterior, cd, cdN, ccN, tiposIdx, cambiarCd, cambiarCc,
     fMes, fBase, fCanal, fBand, fProv, claves, etiquetaCanal, etiquetaFiltro, etiquetaProvincias, ambitoProv,
   } = F;
   const [abiertos, alternar] = useCajas({ kpi: false, graficos: true, importado: false, tabla: false });
@@ -69,13 +69,13 @@ export default function MinoristaMayoristaVolumen({ seccion }) {
     const f = (i) => fCanal(i) && fBand(i) && fProv(i);
     const periodo = anual ? (i) => ANIO_DE[DX.mes[i]] : (i) => DX.mes[i];
     // Estaciones relevadas de cada mes (bocas distintas con volumen del grado).
-    // Con operadores o estación, los datos vienen por boca y se cuentan
+    // Con operadores, CUIT o estación, los datos vienen por boca y se cuentan
     // directo. Si no, salen de las columnas del cruce: p cuenta cada boca una
     // sola vez (todos los canales de comercialización) y q las de un canal.
     const estaciones = (grado) => {
       const W = DX[`w${grado}`];
       const porMes = new Map();
-      if (conOperador) {
+      if (porBoca) {
         const bocas = new Map();
         for (let i = 0; i < DX.mes.length; i++) {
           if (!W[i] || !f(i)) continue;
@@ -286,7 +286,7 @@ export default function MinoristaMayoristaVolumen({ seccion }) {
       {abiertos.kpi && kpi && <div className="go-desplegable-cuerpo">{tarjetas}</div>}
       {!listo ? (
         <div className="section-placeholder">
-          {conOperador ? `Cargando los datos de ${etiquetaOperadores}…` : 'Cargando el relevamiento (10 MB, una sola vez)…'}
+          {porBoca ? `Cargando los datos de ${etiquetaEmpresas}…` : 'Cargando el relevamiento (10 MB, una sola vez)…'}
         </div>
       ) : (
         <>
