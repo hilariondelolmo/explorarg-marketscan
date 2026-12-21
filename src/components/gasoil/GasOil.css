@@ -569,19 +569,23 @@
   cursor: pointer;
 }
 
-/* --- Operador: caja de búsqueda con lista --- */
+/* --- Operador: desplegable de casillas con caja de búsqueda (son más de
+   cinco mil). Con operadores tildados, la cruz ocupa el lugar de la flecha
+   del botón y los suelta a todos. Es la anteúltima columna de la fila: el
+   panel abre hacia la izquierda --- */
 .go-op-caja {
   position: relative;
 }
-.go-op-caja input.empresa-select {
-  background-image: none;
+.go-op-caja .mh-dropdown-boton.go-op-con {
   padding-right: 1.6rem;
-  cursor: text;
+}
+.go-op-caja .mh-dropdown-boton.go-op-con .mh-dropdown-caret {
+  display: none;
 }
 .go-op-limpiar {
   position: absolute;
   right: 0.35rem;
-  top: 50%;
+  top: 17px; /* mitad del botón de 34 px */
   transform: translateY(-50%);
   background: none;
   border: none;
@@ -593,6 +597,75 @@
 }
 .go-op-limpiar:hover {
   color: var(--ink);
+}
+.mh-dropdown-panel.go-op-panel {
+  left: auto;
+  right: 0;
+  width: 400px;
+  max-width: calc(100vw - 2 * var(--gutter));
+}
+.go-op-panel input.go-op-buscar {
+  background-image: none;
+  padding: 0 0.55rem;
+  cursor: text;
+  flex: none;
+  margin-bottom: 0.45rem;
+}
+.go-op-panel .go-tipos-acciones {
+  justify-content: space-between;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+}
+.go-op-lista {
+  max-height: min(340px, calc(100vh - 380px));
+  min-height: 90px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+/* (la casilla es un label dentro de .go-filtro: se le saca el alto fijo de los
+   títulos de filtro para que un nombre largo pueda bajar de línea) */
+.go-filtro .go-op-panel .mh-dropdown-item {
+  flex: none;
+  align-items: flex-start;
+  padding: 0.3rem 0.6rem;
+  height: auto;
+  white-space: normal;
+  overflow: visible;
+}
+.go-op-panel .mh-dropdown-item input {
+  flex: none;
+  margin-top: 0.15rem;
+}
+.go-op-panel .mh-dropdown-item span {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+.go-op-sep {
+  flex: none;
+  border-top: 1px solid var(--rule-soft);
+  margin: 0.3rem 0;
+}
+.go-op-nota {
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  padding: 0.4rem 0.6rem;
+}
+@media (max-width: 720px) {
+  /* En celular Operador cae en la columna izquierda (derecha sin Mes o sin
+     Tipo de precio): el panel abre hacia el lado que tiene lugar */
+  .go-filtro .mh-dropdown-panel.go-op-panel {
+    left: 0;
+    right: auto;
+    width: calc(100vw - 2 * var(--gutter));
+  }
+  .go-filtros-7 .go-f-op .mh-dropdown-panel.go-op-panel,
+  .go-filtros-sin-mes .go-f-op .mh-dropdown-panel.go-op-panel {
+    left: auto;
+    right: 0;
+  }
 }
 
 /* --- Etiquetas de precio sobre las provincias y tooltip con separadores --- */

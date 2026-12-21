@@ -141,6 +141,17 @@ Controles de jul-2026, calculados por fuera con Python sobre `gasoil_retail.json
 | Sin Zona Fría (19) | 2.274 / 2.459 · 3.369 | 760.079 · 72,0% · 64,4% | 1.624 / 1.779 | 1.556 / 1.597 |
 | Córdoba + Santa Fe | 2.291 / 2.474 · 815 | 207.090 · 67,0% · 54,8% | 1.639 / 1.788 | 1.514 / 1.516 |
 
+## Filtro Operador multi-selección (21/12/2026)
+
+Pedido de HDO: en todas las páginas que usan el filtro Operador (Estructura Mercado, Ventas > Precio, Ventas > Volumen > Resolución 1104, Precio surtidor y Precios comparados) se puede elegir más de uno. Decisión de HDO: **los operadores tildados se tratan como un solo grupo**, igual que las provincias (los volúmenes se suman, los precios se ponderan por el volumen de todas sus bocas); no hay una línea por operador.
+
+- Todo está en `relevamiento.jsx`. El estado es `operadores` (Set de índices; vacío = todos) y ya no existen `operador`, `opTexto` ni `elegirOperador`: las páginas leen `operadores`, `conOperador`, `opClave` (los índices ordenados, para las dependencias), `etiquetaOperadores` (hasta tres nombres unidos con "+", o la cantidad) y `resumenOperadores` (el texto del botón).
+- Datos: se bajan las particiones de `gasoil_bocas` que hagan falta y `juntarPartes` arma un solo juego de columnas con las filas de los tildados, ordenado por mes. `DX` ya viene recortado, así que `fBase` solo mira la estación.
+- Control: `DropdownOperadores` (botón `#go-op`, búsqueda `.go-op-buscar`, lista `.go-op-lista`, cruz `.go-op-limpiar`). Los tildados quedan arriba; debajo, hasta 60 coincidencias, primero las que empiezan con lo escrito. Ya no hay `datalist`.
+- Mapa de Precio surtidor: clic en una estación de un operador ya tildado conserva la selección; si es de otro, queda ese solo.
+- Cotejo del 21/12/2026 (sep-2026, YPF S.A. + los dos "Automóvil Club Argentino", con y sin tilde, que están en tres particiones distintas), contra una cuenta hecha aparte desde los archivos: 80.605 y 66.148 m³ de grado 2 y 3 minorista (la suma de los tres) y 1.532 $/l sin impuestos de grado 2 (ponderado; solos dan 1.523, 1.646 y 1.730). Probado en las cinco páginas, en celular y en el armado de producción.
+- Pendiente: el paso p07 del tutorial en video ("Buscar un operador") escribe en la caja vieja; ver `HANDOFF_TUTORIALES.md`.
+
 ## Minorista y mayorista: menú Precio / Volumen y página de volumen (29/09/2026)
 
 Pedido de HDO: la pestaña Minorista y mayorista despliega un menú con **Precio** (la página de siempre) y **Volumen** (página nueva, "exactamente igual a la actual de precios solo que debe mostrar volúmenes", sin el filtro de tipo de precio). HDO aprobó el planteo antes de codear, con estos textos: título "Volumen minorista y mayorista" y bajada "Volumen de gas oil grado 2 y grado 3 vendido por el canal minorista y por el mayorista, con los mismos filtros que el precio en surtidor, y el gas oil importado."
@@ -329,7 +340,7 @@ HDO graba su pantalla con voz (`Cmd+Shift+5`, micrófono en Opciones) y deja el 
 ## Verificación
 
 Dev: `Iniciar/Marketscan.command` (puerto 5273; si está ocupado, Vite toma otro) → http://localhost:5273/gas-oil (abre Estructura Mercado; Precio surtidor está en `/gas-oil/surtidor`). Build: `npx vite build`. Para probar con datos: esperar la carga del retail (10 MB); operador de prueba: "AUTOMOVIL CLUB ARGENTINO" (134 estaciones, 127 con precio en jul-2026).
-Ojo en dev: el recargador en caliente de Vite tira "Maximum call stack size exceeded" (react-refresh recorre los 5.333 `<option>` del datalist de operadores) después de editar un archivo de la página; es solo de desarrollo, no afecta el build: recargar la página después de editar.
+Ojo en dev: el recargador en caliente de Vite tira "Maximum call stack size exceeded" (react-refresh recorre los 5.333 `<option>` del datalist de operadores) después de editar un archivo de la página; es solo de desarrollo, no afecta el build: recargar la página después de editar. (Desde el 21/12/2026 ese datalist ya no existe: Operador es un desplegable con búsqueda que lista de a 60; al editar ese día el recargador no tiró el error.)
 
 **Capturas a un ancho fijo.** El panel del navegador de Claude escala mal cuando emula un ancho mayor que el propio. Para sacar capturas a 1440, 1000 o 390 px y leer valores de la página sirve `~/.cache/explorarg/captura-web/captura.mjs` (Chrome sin ventana por CDP, fuera del repo):
 `node --experimental-websocket ~/.cache/explorarg/captura-web/captura.mjs <url> <salida.png> <archivo.js> [ancho] [alto]`

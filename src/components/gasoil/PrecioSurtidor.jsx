@@ -19,7 +19,7 @@ import './GasOil.css';
  * Réplica del tablero "PRECIO SURTIDOR DASHBOARD (2)" del workbook 05:
  * relevamiento SE Res. 1104/2004 del gas oil grado 2 y 3. Filtros, en el
  * orden del tablero: mes, tipo de precio, canal de distribución, tipo de
- * negocio (multi), canal de comercialización, bandera, operador y provincia
+ * negocio (multi), canal de comercialización, bandera, operador (multi) y provincia
  * (estado y carga de datos en useRelevamiento, compartido con las demás
  * secciones). Todo (mapa, tarjetas, tabla por bandera y series) responde a
  * los filtros.
@@ -32,7 +32,7 @@ export default function PrecioSurtidor({ seccion }) {
   const F = useRelevamiento({ modo: 'surtidor', conMes: true });
   const {
     D, DX, listo, error, OPERADORES, BOCAS, mes, setMes, mi, mesAnterior, tipo, cdN, ccN, tiposIdx, bi,
-    bandera, setBandera, operador, conOperador, boca, elegirBoca, bocaSel, mesDatos,
+    bandera, setBandera, operadores, conOperador, etiquetaOperadores, boca, elegirBoca, bocaSel, mesDatos,
     provincias, provIdx, conProvincias, elegirProvincia, etiquetaProvincias,
     fCanal, fBand, fProv, fMes, conv, claves, etiquetaCanal, etiquetaFiltro, ambito,
   } = F;
@@ -135,7 +135,7 @@ export default function PrecioSurtidor({ seccion }) {
   }, [...claves, rango, vista]);
 
   // Estaciones del mapa de la derecha: las bocas relevadas en el mes, con
-  // los mismos filtros que el resto del tablero (y el operador/estación elegidos)
+  // los mismos filtros que el resto del tablero (y los operadores/estación elegidos)
   const puntos = useMemo(() => {
     if (!D || !mesDatos || mesDatos.f !== mes) return [];
     const M = mesDatos.datos;
@@ -149,7 +149,7 @@ export default function PrecioSurtidor({ seccion }) {
       if (ccN != null && M.cc[i] !== ccN) continue;
       if (bi != null && M.band[i] !== bi) continue;
       if (provIdx != null && !provIdx.has(b[3])) continue;
-      if (conOperador && M.op[i] !== operador) continue;
+      if (conOperador && !operadores.has(M.op[i])) continue;
       if (boca != null && M.boca[i] !== boca) continue;
       const precio = (cent) => (cent ? fmtPrecio(conv(cent / 100), u) : '-');
       const filas = [
@@ -174,7 +174,7 @@ export default function PrecioSurtidor({ seccion }) {
     }
     out.sort((a, b) => (a.activo ? 1 : 0) - (b.activo ? 1 : 0)); // la elegida se dibuja última
     return out;
-  }, [D, mesDatos, mes, cdN, tiposIdx, ccN, bi, provIdx, conOperador, operador, boca, tipo]);
+  }, [D, mesDatos, mes, cdN, tiposIdx, ccN, bi, provIdx, operadores, boca, tipo]);
 
   const banderasPuntos = useMemo(() => {
     const n = new Map();
@@ -307,7 +307,7 @@ export default function PrecioSurtidor({ seccion }) {
       {cuerpoKpi}
       {!listo ? (
         <div className="section-placeholder">
-          {conOperador ? `Cargando los datos de ${OPERADORES[operador]}…` : 'Cargando el relevamiento de precios (10 MB, una sola vez)…'}
+          {conOperador ? `Cargando los datos de ${etiquetaOperadores}…` : 'Cargando el relevamiento de precios (10 MB, una sola vez)…'}
         </div>
       ) : (
         <>
@@ -389,7 +389,7 @@ export default function PrecioSurtidor({ seccion }) {
                 <div>
                   <span className="chart-card-title">Estaciones</span>
                   <span className="chart-card-subtitle">
-                    {fmt.int(puntos.length)} bocas relevadas en {fmt.monthShort(mes)}{conOperador ? ` de ${OPERADORES[operador]}` : ''}{conProvincias ? ` en ${etiquetaProvincias}` : ''} · clic en una la selecciona
+                    {fmt.int(puntos.length)} bocas relevadas en {fmt.monthShort(mes)}{conOperador ? ` de ${etiquetaOperadores}` : ''}{conProvincias ? ` en ${etiquetaProvincias}` : ''} · clic en una la selecciona
                     {bocaSel ? ` · elegida: ${bocaSel[5]}, ${bocaSel[4]}` : ''}
                   </span>
                 </div>

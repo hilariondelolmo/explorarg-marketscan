@@ -107,6 +107,7 @@ La pantalla lleva los hechos y la voz dice lo que no está escrito: para qué si
 7. En pantallas angostas el menú principal se pasa del ancho (problema viejo, registrado en el handoff de Gas Oil); "Tutoriales" y "Acerca de" lo empeoran un poco.
 
 La prueba rápida del 12/10 que rompía en p16 y p17 (y dejaba viejos p19 a p21) quedó resuelta con la regrabación de ese mismo día; el detalle de qué cambió en cada página está en `HANDOFF_GAS_OIL.md`, sesiones 8 a 10.
+8. **Gas Oil, paso p07 «Buscar un operador» (21/12/2026):** el filtro Operador pasó a ser un desplegable de selección múltiple con búsqueda (ver `HANDOFF_GAS_OIL.md`). El video publicado muestra la caja vieja y el guion (`scripts/tutorial/guiones/gasoil.json`) ya no pasa: escribe en `#go-op`, que ahora es el botón. Para regrabar: clic en `#go-op`, escribir en `.go-op-buscar`, clic en la casilla de `.go-op-lista` y soltar con `.go-op-limpiar` (esa clase se conservó); el texto del paso tiene que decir que se puede tildar más de uno, y eso pide voz nueva. Lo decide HDO.
 
 ## Primer prompt para retomar
 
